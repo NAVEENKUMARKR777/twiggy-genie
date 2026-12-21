@@ -118,7 +118,9 @@ export interface OrderView {
   total: number;
   placed_at: string;
   eta_minutes: number;
-  estimated_delivery_at: string;
+  /** Real clock time at which the sped-up simulator marks the order delivered. */
+  simulated_delivery_at: string;
+  /** Quoted minutes left, scaled from eta_minutes by simulator progress. */
   eta_remaining_minutes: number | null;
   can_cancel: boolean;
   cancel_reason: string | null;

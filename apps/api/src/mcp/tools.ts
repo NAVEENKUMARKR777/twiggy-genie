@@ -199,7 +199,7 @@ export function registerTwiggyTools(
   defineTool(server, "track_order", {
     title: "Track an order",
     description:
-      "Live status of an order: PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED (or CANCELLED), with timeline, minutes remaining and whether it can still be cancelled. Without order_id, tracks the user's most recent order.",
+      "Live status of an order: PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED (or CANCELLED), with timeline, minutes remaining and whether it can still be cancelled. Without order_id, tracks the user's most recent order. Statuses are simulated and sped up (one quoted minute takes about 4 seconds), so an order is delivered within a few minutes; eta_remaining_minutes is in quoted minutes.",
     input: TrackInputSchema,
     output: OrderOutput,
     annotations: { readOnlyHint: true },

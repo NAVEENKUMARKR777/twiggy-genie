@@ -12,7 +12,7 @@ import type {
 import { and, desc, eq } from "drizzle-orm";
 import type { AppContext } from "../context";
 import { conversations, messages } from "../db/schema";
-import { classifyReply } from "../domain/confirm";
+import { classifyReply, wantsPreview } from "../domain/confirm";
 import { extractConstraints, mergeStated, type StatedConstraints } from "../domain/constraints";
 import { stricterDiet } from "../domain/diet";
 import { normalizeDiet } from "../domain/normalize";
@@ -388,6 +388,19 @@ class GenieTurn {
     this.paragraph(templates.placeFailed(error.message ?? "unknown error", this.state.lang));
   }
 
+  /**
+   * "Show me the preview" or "checkout": code previews the cart without a model call. Returns false
+   * when there is nothing to preview (or a stated limit blocks it), so the model can answer instead.
+   */
+  async previewFromCode(): Promise<boolean> {
+    const outcome = await this.tool("preview_order", {}, "genie");
+    if (!outcome.ok) return false;
+    const preview = outcome.data as OrderPreview;
+    this.showPreview(preview);
+    this.paragraph(templates.previewPrompt(preview, this.state.lang));
+    return true;
+  }
+
   decline() {
     this.state.pending = null;
     this.paragraph(templates.declined(this.state.lang));
@@ -638,7 +651,9 @@ export async function runTurn(
     const intent = state.pending ? classifyReply(ruleText) : "other";
     if (intent === "yes") await turn.confirm();
     else if (intent === "no") turn.decline();
-    else await turn.converse(history, message, input.signal);
+    else if (!(wantsPreview(ruleText) && (await turn.previewFromCode()))) {
+      await turn.converse(history, message, input.signal);
+    }
   } catch (error) {
     if (error instanceof LlmUnavailableError) {
       const text = templates.busy(error.retryAfterSeconds, state.lang);

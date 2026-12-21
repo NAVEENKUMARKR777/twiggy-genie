@@ -376,7 +376,7 @@ function toOrderView(
     total: order.total,
     placed_at: order.placedAt.toISOString(),
     eta_minutes: order.etaMinutes,
-    estimated_delivery_at: schedule.DELIVERED,
+    simulated_delivery_at: schedule.DELIVERED,
     eta_remaining_minutes: etaRemainingMinutes(schedule, order.etaMinutes, now, order.cancelledAt),
     can_cancel: canCancel(status),
     cancel_reason: order.cancelReason,

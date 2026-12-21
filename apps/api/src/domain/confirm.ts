@@ -233,3 +233,30 @@ export function classifyReply(raw: string): ReplyIntent {
   if (yes.hit && onlyFiller(yes.rest)) return "yes";
   return "other";
 }
+
+const PREVIEW_REQUEST = new RegExp(
+  [
+    String.raw`^(?:(?:please|pls|ok|okay|now)\s+)?`,
+    "(?:",
+    [
+      "(?:show|give|send|get)(?: me)?(?: the| my)?(?: group)? (?:order )?(?:preview|summary|bill)",
+      "(?:preview|review|confirm|finali[sz]e)(?: my| the)?(?: group)? (?:order|cart)(?: preview)?",
+      "check ?out(?: now)?",
+      "proceed to (?:checkout|payment|pay)",
+      "place (?:my|the) order",
+      "(?:order |cart )?preview(?: dikhao| dikha do| batao)?",
+      "(?:bill|order) dikhao",
+    ].join("|"),
+    ")",
+    String.raw`(?:\s+(?:please|pls|now))?$`,
+  ].join(""),
+);
+
+/**
+ * A plain request to see the preview or check out ("show me the order preview", "checkout",
+ * "review my group order"). Genie answers it in code: it previews the cart without asking the model.
+ */
+export function wantsPreview(raw: string): boolean {
+  const text = normalizeText(raw).replace(/[.]/g, " ").replace(/\s+/g, " ").trim();
+  return PREVIEW_REQUEST.test(text);
+}

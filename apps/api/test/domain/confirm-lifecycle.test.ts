@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyReply } from "../../src/domain/confirm";
+import { classifyReply, wantsPreview } from "../../src/domain/confirm";
 import { haversineKm, travelMinutes } from "../../src/domain/geo";
 import {
   buildSchedule,
@@ -130,5 +130,30 @@ describe("suggestions", () => {
   it("maps weather codes", () => {
     expect(describeWeatherCode(63).raining).toBe(true);
     expect(describeWeatherCode(0).raining).toBe(false);
+  });
+});
+
+describe("wantsPreview", () => {
+  it.each([
+    "Show me the order preview",
+    "Preview my group order",
+    "checkout",
+    "Check out now",
+    "review my order",
+    "place my order",
+    "ok show the bill",
+    "order preview dikhao",
+  ])("%s → preview", (text) => {
+    expect(wantsPreview(text)).toBe(true);
+  });
+
+  it.each([
+    "show me spicy food",
+    "preview the menu of R001",
+    "checkout the paneer place",
+    "yes",
+    "make it two",
+  ])("%s → not a preview request", (text) => {
+    expect(wantsPreview(text)).toBe(false);
   });
 });

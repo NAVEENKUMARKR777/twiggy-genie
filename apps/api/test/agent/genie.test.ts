@@ -342,6 +342,23 @@ describe("Genie bonuses", () => {
     expect(llm.requests).toHaveLength(1);
   });
 
+  it("answers a plain preview request in code, and lets the model answer when the cart is empty", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    llm.script(say("Your cart is empty. What would you like?"));
+    const empty = await chat(token, "Show me the order preview");
+    expect(empty.of("preview")).toHaveLength(0);
+    expect(llm.requests).toHaveLength(1);
+
+    await request(t.app).post("/api/cart/items").set(auth(token)).send({ dish_id: plain.id });
+    llm.script();
+    const res = await chat(token, "Show me the order preview", empty.conversationId);
+    expect(res.of("preview")).toHaveLength(1);
+    expect(res.of("tool_end")[0]?.entry).toMatchObject({ name: "preview_order", actor: "genie" });
+    expect(llm.requests).toHaveLength(0);
+    const yes = await chat(token, "yes", res.conversationId);
+    expect(yes.of("order")[0]?.order.status).toBe("PLACED");
+  });
+
   it("starts a group order and shows the share link card", async () => {
     const token = await evalUser(t.app, ANYTHING);
     llm.script(use("start_group_order", { restaurant_id: "R001" }), say("Share the link with your friends."));
