@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+
+# local databases
+.pglite/
+*.pglite/
+
+# env and secrets
+.env
+.env.*
+!.env.example
+
+# platform / editor
+.vercel/
+.turbo/
+.DS_Store
+Thumbs.db
+*.log
+
+# local tool settings
+.claude/
+CLAUDE.md
