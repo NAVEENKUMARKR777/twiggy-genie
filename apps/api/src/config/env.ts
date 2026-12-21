@@ -2,10 +2,13 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-// Local development: load apps/api/.env when present. Hosted environments inject variables directly.
-const envFile = fileURLToPath(new URL("../../.env", import.meta.url));
-if (process.env.NODE_ENV !== "test" && existsSync(envFile)) {
-  process.loadEnvFile(envFile);
+// Local development: load apps/api/.env when present (from src/ or dist/). Hosts inject variables directly.
+if (process.env.NODE_ENV !== "test") {
+  const candidates = [new URL("../../.env", import.meta.url), new URL("../.env", import.meta.url)].map((u) =>
+    fileURLToPath(u),
+  );
+  const envFile = candidates.find((file) => existsSync(file));
+  if (envFile) process.loadEnvFile(envFile);
 }
 
 const csv = (value: string) =>
@@ -20,8 +23,6 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   /** postgres://… for Postgres (Neon), or pglite:<dir> / pglite:memory for the embedded database. */
   DATABASE_URL: z.string().min(1).default("pglite:./.pglite"),
-  /** Comma-separated browser origins allowed to call the REST and chat API. */
-  WEB_ORIGINS: z.string().default("http://localhost:3000"),
   /** Public base URL of this API, used in token responses and client configs. */
   PUBLIC_API_URL: z.string().url().optional(),
   /** Public base URL of the web app, used for group-order share links. */
@@ -45,7 +46,7 @@ const EnvSchema = z.object({
     .transform((v) => v === "true"),
 });
 
-export type Env = z.infer<typeof EnvSchema> & { webOrigins: string[]; groqModels: string[] };
+export type Env = z.infer<typeof EnvSchema> & { groqModels: string[] };
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = EnvSchema.safeParse(source);
@@ -55,7 +56,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   return {
     ...parsed.data,
-    webOrigins: csv(parsed.data.WEB_ORIGINS),
     groqModels: csv(parsed.data.GROQ_MODELS),
   };
 }
