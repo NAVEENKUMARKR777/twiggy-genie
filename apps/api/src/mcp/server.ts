@@ -1,6 +1,7 @@
 import { McpServer, type SdkLogger } from "@modelcontextprotocol/server";
 import type { Logger } from "pino";
 import type { AppContext } from "../context";
+import type { OrderSource } from "../services/orders";
 import type { UserContext } from "../services/users";
 import { registerTwiggyTools } from "./tools";
 
@@ -24,6 +25,10 @@ Rules:
 - Prices include taxes and delivery is free, so the cart total is what the user pays.
 - When nothing fits, say so plainly and offer the safe alternatives the tools return.`;
 
+/** Extra tools registered by later layers (group orders, suggestions). */
+export type ToolExtension = (server: McpServer, ctx: AppContext, user: UserContext) => void;
+export const toolExtensions: ToolExtension[] = [];
+
 /** Routes SDK diagnostics into the app logger. */
 export function sdkLogger(log: Logger): SdkLogger {
   return {
@@ -32,14 +37,18 @@ export function sdkLogger(log: Logger): SdkLogger {
   };
 }
 
-/** A fresh MCP server bound to one user. Built per request: the HTTP endpoint is stateless. */
-export function buildMcpServer(ctx: AppContext, user: UserContext): McpServer {
+/**
+ * A fresh MCP server bound to one user. Built per request: the HTTP endpoint is stateless.
+ * `source` records where orders came from: an external client ("mcp") or Genie ("genie").
+ */
+export function buildMcpServer(ctx: AppContext, user: UserContext, source: OrderSource = "mcp"): McpServer {
   const server = new McpServer(SERVER_INFO, {
     capabilities: { tools: { listChanged: false } },
     instructions: MCP_INSTRUCTIONS,
     logger: sdkLogger(ctx.log),
     maxToolInputElements: 500,
   });
-  registerTwiggyTools(server, ctx, user);
+  registerTwiggyTools(server, ctx, user, source);
+  for (const register of toolExtensions) register(server, ctx, user);
   return server;
 }

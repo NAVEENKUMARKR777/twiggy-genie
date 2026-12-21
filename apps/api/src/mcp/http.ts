@@ -6,6 +6,7 @@ import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { AppContext } from "../context";
 import { sha256 } from "../domain/ids";
 import { bearerToken } from "../lib/http";
+import type { OrderSource } from "../services/orders";
 import { authenticateToken, type UserContext } from "../services/users";
 import { buildMcpServer, sdkLogger } from "./server";
 
@@ -22,13 +23,32 @@ function jsonRpcError(code: number, message: string) {
   return { jsonrpc: "2.0", error: { code, message }, id: null };
 }
 
-/** The stateless MCP handler: one fresh server per request, bound to the authenticated user. */
-export function createTwiggyMcpHandler(ctx: AppContext): McpHttpHandler {
+export interface McpAuthExtra {
+  user: UserContext;
+  source?: OrderSource;
+}
+
+const handlers = new WeakMap<AppContext, McpHttpHandler>();
+
+/**
+ * The stateless MCP handler: one fresh server per request, bound to the authenticated user.
+ * Shared by the /mcp route and Genie's in-process client.
+ */
+export function mcpHandlerFor(ctx: AppContext): McpHttpHandler {
+  let handler = handlers.get(ctx);
+  if (!handler) {
+    handler = createTwiggyMcpHandler(ctx);
+    handlers.set(ctx, handler);
+  }
+  return handler;
+}
+
+function createTwiggyMcpHandler(ctx: AppContext): McpHttpHandler {
   return createMcpHandler(
     ({ authInfo }) => {
-      const user = (authInfo?.extra as { user?: UserContext } | undefined)?.user;
-      if (!user) throw new Error("MCP request reached the handler without an authenticated user");
-      return buildMcpServer(ctx, user);
+      const extra = authInfo?.extra as McpAuthExtra | undefined;
+      if (!extra?.user) throw new Error("MCP request reached the handler without an authenticated user");
+      return buildMcpServer(ctx, extra.user, extra.source ?? "mcp");
     },
     {
       onerror: (error) => ctx.log.warn({ err: error }, "mcp request error"),
@@ -57,7 +77,7 @@ function mcpAuth(ctx: AppContext): RequestHandler {
       token,
       clientId: user.token.kind === "eval" ? "eval" : user.id,
       scopes: ["orders"],
-      extra: { user },
+      extra: { user, source: "mcp" } satisfies McpAuthExtra,
     };
     next();
   };
@@ -65,7 +85,7 @@ function mcpAuth(ctx: AppContext): RequestHandler {
 
 /** Mounts POST /mcp (Streamable HTTP). GET and DELETE answer 405: the endpoint keeps no sessions. */
 export function mcpRouter(ctx: AppContext): Router {
-  const node = toNodeHandler(createTwiggyMcpHandler(ctx), {
+  const node = toNodeHandler(mcpHandlerFor(ctx), {
     onerror: (error) => ctx.log.error({ err: error }, "mcp adapter error"),
   });
   const router = Router();

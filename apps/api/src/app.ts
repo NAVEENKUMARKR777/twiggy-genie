@@ -6,6 +6,7 @@ import type { AppContext } from "./context";
 import { errorHandler, jsonBody, notFoundHandler } from "./lib/http";
 import { mcpRouter } from "./mcp/http";
 import { authRouter } from "./routes/auth";
+import { chatRouter } from "./routes/chat";
 import { commerceRouter } from "./routes/commerce";
 import { meRouter } from "./routes/me";
 import { systemRouter } from "./routes/system";
@@ -54,6 +55,7 @@ export function createApp(ctx: AppContext, extensions: ApiExtension[] = []): Exp
   app.use("/api", authRouter(ctx));
   app.use("/api", meRouter(ctx));
   app.use("/api", commerceRouter(ctx));
+  app.use("/api", chatRouter(ctx));
   for (const extend of extensions) extend(app, ctx);
 
   app.use(notFoundHandler());

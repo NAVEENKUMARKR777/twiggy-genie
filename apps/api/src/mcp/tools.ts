@@ -5,7 +5,14 @@ import { isAppError } from "../lib/errors";
 import { getMenu, normalizeSafetyInput, searchRestaurants } from "../services/browse";
 import { addToCart, buildCartView, clearCart, updateCartItem } from "../services/cart";
 import { preferenceSummary } from "../services/memory";
-import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../services/orders";
+import {
+  cancelOrder,
+  listOrders,
+  type OrderSource,
+  placeOrder,
+  previewOrder,
+  trackOrder,
+} from "../services/orders";
 import { toProfileView, type UserContext } from "../services/users";
 import {
   AddToCartInputSchema,
@@ -95,7 +102,12 @@ export function defineTool<I extends z.ZodObject>(server: McpServer, name: strin
 }
 
 /** Registers every core Twiggy tool for one signed-in user. */
-export function registerTwiggyTools(server: McpServer, ctx: AppContext, user: UserContext): void {
+export function registerTwiggyTools(
+  server: McpServer,
+  ctx: AppContext,
+  user: UserContext,
+  source: OrderSource = "mcp",
+): void {
   defineTool(server, "search_restaurants", {
     title: "Search restaurants and dishes",
     description:
@@ -181,7 +193,7 @@ export function registerTwiggyTools(server: McpServer, ctx: AppContext, user: Us
     input: PlaceInputSchema,
     output: OrderOutput,
     annotations: { destructiveHint: false, idempotentHint: false },
-    handler: (args) => placeOrder(ctx, user, args, "mcp"),
+    handler: (args) => placeOrder(ctx, user, args, source),
   });
 
   defineTool(server, "track_order", {

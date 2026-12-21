@@ -17,7 +17,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "smoke": "tsx scripts/smoke-mcp.ts",
     "evals": "tsx evals/run.ts",
-    "groq:check": "tsx scripts/groq-check.ts"
+    "groq:check": "tsx scripts/groq-check.ts",
+    "genie": "tsx scripts/genie-cli.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",
