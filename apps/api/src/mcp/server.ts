@@ -3,6 +3,7 @@ import type { Logger } from "pino";
 import type { AppContext } from "../context";
 import type { OrderSource } from "../services/orders";
 import type { UserContext } from "../services/users";
+import { registerExtraTools } from "./extras";
 import { registerTwiggyTools } from "./tools";
 
 export const SERVER_INFO = { name: "twiggy", title: "Twiggy food delivery", version: "1.0.0" };
@@ -25,10 +26,6 @@ Rules:
 - Prices include taxes and delivery is free, so the cart total is what the user pays.
 - When nothing fits, say so plainly and offer the safe alternatives the tools return.`;
 
-/** Extra tools registered by later layers (group orders, suggestions). */
-export type ToolExtension = (server: McpServer, ctx: AppContext, user: UserContext) => void;
-export const toolExtensions: ToolExtension[] = [];
-
 /** Routes SDK diagnostics into the app logger. */
 export function sdkLogger(log: Logger): SdkLogger {
   return {
@@ -49,6 +46,6 @@ export function buildMcpServer(ctx: AppContext, user: UserContext, source: Order
     maxToolInputElements: 500,
   });
   registerTwiggyTools(server, ctx, user, source);
-  for (const register of toolExtensions) register(server, ctx, user);
+  registerExtraTools(server, ctx, user);
   return server;
 }

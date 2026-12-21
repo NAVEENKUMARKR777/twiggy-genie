@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { pino } from "pino";
 import request from "supertest";
-import { type ApiExtension, createApp } from "../src/app";
+import { createApp } from "../src/app";
 import { createRuntime, type Runtime } from "../src/bootstrap";
 import { loadEnv } from "../src/config/env";
 import type { AppContext } from "../src/context";
@@ -29,7 +29,7 @@ export interface TestApp extends Runtime {
 
 /** A full app on an in-memory database (migrated and seeded), with a controllable clock. */
 export async function startTestApp(
-  opts: { overrides?: Partial<AppContext>; extensions?: ApiExtension[]; clock?: TestClock } = {},
+  opts: { overrides?: Partial<AppContext>; clock?: TestClock } = {},
 ): Promise<TestApp> {
   const clock = opts.clock ?? testClock();
   const env = loadEnv({ NODE_ENV: "test", DATABASE_URL: "pglite:memory", LOG_LEVEL: "silent" });
@@ -40,7 +40,7 @@ export async function startTestApp(
     speech: null,
     ...opts.overrides,
   });
-  return { ...runtime, app: createApp(runtime.ctx, opts.extensions ?? []), clock };
+  return { ...runtime, app: createApp(runtime.ctx), clock };
 }
 
 /** Creates a test user through the public eval endpoint and returns its bearer token. */

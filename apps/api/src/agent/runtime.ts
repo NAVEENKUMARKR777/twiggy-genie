@@ -3,6 +3,7 @@ import type {
   CartView,
   ChatEvent,
   ChatUsage,
+  GroupOrderView,
   OrderPreview,
   OrderView,
   StoredChatMessage,
@@ -16,6 +17,7 @@ import { extractConstraints, mergeStated, type StatedConstraints } from "../doma
 import { stricterDiet } from "../domain/diet";
 import { normalizeDiet } from "../domain/normalize";
 import { truncate } from "../domain/text";
+import { romanizeHindi } from "../domain/translit";
 import { notFound } from "../lib/errors";
 import { buildCartView } from "../services/cart";
 import { normalizeDishId } from "../services/catalog";
@@ -58,7 +60,13 @@ const HISTORY_MESSAGES = 12;
 const HISTORY_TOOL_MESSAGES = 2;
 const HISTORY_RESULT_CHARS = 900;
 
-const CART_MUTATIONS = new Set(["add_to_cart", "update_cart_item", "replace_cart_item", "clear_cart"]);
+const CART_MUTATIONS = new Set([
+  "add_to_cart",
+  "update_cart_item",
+  "replace_cart_item",
+  "clear_cart",
+  "checkout_group_order",
+]);
 
 function num(value: unknown): number | undefined {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
@@ -490,6 +498,11 @@ class GenieTurn {
         } else {
           otherTools = true;
         }
+        if (name === "start_group_order" && outcome.ok) {
+          const group = outcome.data.group as GroupOrderView;
+          this.cards.push({ kind: "group", group });
+          this.emit({ type: "group", group });
+        }
         if (name === "preview_order" && outcome.ok) {
           preview = outcome.data as OrderPreview;
           lastPreview = seq;
@@ -614,13 +627,15 @@ export async function runTurn(
   emit({ type: "meta", conversation_id: conversation.id, message_id: messageId });
 
   const state = readState(conversation.state);
-  state.lang = detectLang(message, state.lang);
-  state.stated = mergeStated(state.stated, extractConstraints(message));
-  if (liftsBudget(message)) delete state.stated.max_total;
+  // The rule-based parts read Latin script; Hindi typed or transcribed in Devanagari is romanized first.
+  const ruleText = romanizeHindi(message);
+  state.lang = detectLang(ruleText, state.lang);
+  state.stated = mergeStated(state.stated, extractConstraints(ruleText));
+  if (liftsBudget(ruleText)) delete state.stated.max_total;
 
   const turn = new GenieTurn(ctx, user, state, emit);
   try {
-    const intent = state.pending ? classifyReply(message) : "other";
+    const intent = state.pending ? classifyReply(ruleText) : "other";
     if (intent === "yes") await turn.confirm();
     else if (intent === "no") turn.decline();
     else await turn.converse(history, message, input.signal);

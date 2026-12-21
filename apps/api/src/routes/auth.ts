@@ -1,10 +1,9 @@
 import { Router } from "express";
-import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { AppContext } from "../context";
 import { seedHistory } from "../db/seed";
 import { cleanDisplayText } from "../domain/injection";
 import { AppError, conflict, notFound } from "../lib/errors";
-import { currentUser, requireAuth } from "../lib/http";
+import { currentUser, perMinuteLimit, requireAuth } from "../lib/http";
 import { loadCatalog } from "../services/catalog";
 import { PERSONAS, personaByKey } from "../services/personas";
 import {
@@ -20,21 +19,6 @@ import {
   toProfileView,
   verifyPassword,
 } from "../services/users";
-
-function limiter(perMinute: number) {
-  return rateLimit({
-    windowMs: 60_000,
-    limit: perMinute,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    keyGenerator: (req) => ipKeyGenerator(req.ip ?? "unknown"),
-    handler: (_req, res) => {
-      res
-        .status(429)
-        .json({ error: { code: "RATE_LIMITED", message: "Too many attempts. Try again in a minute." } });
-    },
-  });
-}
 
 function asRecord(body: unknown): Record<string, unknown> {
   return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
@@ -69,7 +53,7 @@ async function sessionFor(ctx: AppContext, userId: string) {
 
 export function authRouter(ctx: AppContext): Router {
   const router = Router();
-  const strict = limiter(30);
+  const strict = perMinuteLimit(30, "Too many attempts. Try again in a minute.");
 
   router.post("/auth/signup", strict, async (req, res) => {
     const body = asRecord(req.body);
@@ -119,7 +103,7 @@ export function authRouter(ctx: AppContext): Router {
     res.status(204).end();
   });
 
-  router.post("/eval/token", limiter(120), async (req, res) => {
+  router.post("/eval/token", perMinuteLimit(120), async (req, res) => {
     const body = asRecord(req.body);
     const input = profileInputFrom(body);
     const profile = buildProfile(input);

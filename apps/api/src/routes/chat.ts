@@ -1,14 +1,13 @@
 import type { ConversationSummary, StoredChatMessage } from "@twiggy/shared";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { Router } from "express";
-import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { runTurn } from "../agent/runtime";
 import { readState } from "../agent/state";
 import type { AppContext } from "../context";
 import { conversations, messages } from "../db/schema";
 import { isAppError, notFound } from "../lib/errors";
-import { currentUser, openSse, requireAuth } from "../lib/http";
+import { currentUser, openSse, perMinuteLimit, requireAuth } from "../lib/http";
 
 const ChatInput = z.object({
   conversation_id: z.string().max(64).nullish(),
@@ -20,18 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function chatRouter(ctx: AppContext): Router {
   const router = Router();
   const auth = requireAuth(ctx);
-  const perUser = rateLimit({
-    windowMs: 60_000,
-    limit: 20,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    keyGenerator: (req) => (req.user ? `u:${req.user.id}` : `ip:${ipKeyGenerator(req.ip ?? "unknown")}`),
-    handler: (_req, res) => {
-      res.status(429).json({
-        error: { code: "RATE_LIMITED", message: "Slow down a little: too many messages this minute." },
-      });
-    },
-  });
+  const perUser = perMinuteLimit(20, "Slow down a little: too many messages this minute.");
 
   /** One Genie turn, streamed as server-sent events (see ChatEvent). */
   router.post("/chat", auth, perUser, async (req, res) => {

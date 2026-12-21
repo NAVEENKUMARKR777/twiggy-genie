@@ -2,7 +2,7 @@ import type { Express } from "express";
 import Groq from "groq-sdk";
 import { pino } from "pino";
 import { groqRouter } from "./agent/llm";
-import { type ApiExtension, createApp } from "./app";
+import { createApp } from "./app";
 import { type Env, loadEnv } from "./config/env";
 import type { AppContext } from "./context";
 import { connectDb, type DbHandle } from "./db/client";
@@ -52,16 +52,13 @@ export async function createRuntime(env: Env, overrides: Partial<AppContext> = {
   return { ctx, handle };
 }
 
-/** Routers added by later layers (Genie chat, voice, group orders, suggestions). */
-export const extensions: ApiExtension[] = [];
-
 let appPromise: Promise<{ app: Express; runtime: Runtime }> | null = null;
 
 /** One app per process (or serverless instance), created on first use. */
 export function getApp(): Promise<{ app: Express; runtime: Runtime }> {
   appPromise ??= (async () => {
     const runtime = await createRuntime(loadEnv());
-    return { app: createApp(runtime.ctx, extensions), runtime };
+    return { app: createApp(runtime.ctx), runtime };
   })().catch((error) => {
     appPromise = null; // let the next request retry a failed start (e.g. a database still waking up)
     throw error;

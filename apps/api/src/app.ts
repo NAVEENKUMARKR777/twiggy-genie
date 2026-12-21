@@ -8,16 +8,14 @@ import { mcpRouter } from "./mcp/http";
 import { authRouter } from "./routes/auth";
 import { chatRouter } from "./routes/chat";
 import { commerceRouter } from "./routes/commerce";
+import { groupsRouter } from "./routes/groups";
 import { meRouter } from "./routes/me";
+import { suggestionsRouter } from "./routes/suggestions";
 import { systemRouter } from "./routes/system";
+import { voiceRouter } from "./routes/voice";
 
-export type ApiExtension = (app: Express, ctx: AppContext) => void;
-
-/**
- * Builds the Express app. `extensions` mount extra /api routers (chat, voice, groups,
- * suggestions) before the 404 handler.
- */
-export function createApp(ctx: AppContext, extensions: ApiExtension[] = []): Express {
+/** Builds the Express app: REST under /api, the MCP endpoint at /mcp, health at /health. */
+export function createApp(ctx: AppContext): Express {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
@@ -56,7 +54,9 @@ export function createApp(ctx: AppContext, extensions: ApiExtension[] = []): Exp
   app.use("/api", meRouter(ctx));
   app.use("/api", commerceRouter(ctx));
   app.use("/api", chatRouter(ctx));
-  for (const extend of extensions) extend(app, ctx);
+  app.use("/api", groupsRouter(ctx));
+  app.use("/api", suggestionsRouter(ctx));
+  app.use("/api", voiceRouter(ctx));
 
   app.use(notFoundHandler());
   app.use(errorHandler(ctx));

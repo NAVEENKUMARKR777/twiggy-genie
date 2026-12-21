@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, NextFunction, Request, RequestHandler, Response } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { ZodError } from "zod";
 import type { AppContext } from "../context";
 import { authenticateToken, type UserContext } from "../services/users";
@@ -69,6 +70,25 @@ export function rawBody(limit: number): RequestHandler {
     if (!Buffer.isBuffer(req.body)) req.body = await readBody(req, limit);
     next();
   };
+}
+
+// ---------------------------------------------------------------- rate limits
+
+/** A per-minute limit keyed by the signed-in user when there is one, otherwise by client IP. */
+export function perMinuteLimit(
+  limit: number,
+  message = "Too many requests. Try again in a minute.",
+): RequestHandler {
+  return rateLimit({
+    windowMs: 60_000,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req) => (req.user ? `u:${req.user.id}` : `ip:${ipKeyGenerator(req.ip ?? "unknown")}`),
+    handler: (_req, res) => {
+      res.status(429).json({ error: { code: "RATE_LIMITED", message } });
+    },
+  });
 }
 
 // ---------------------------------------------------------------- auth

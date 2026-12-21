@@ -20,7 +20,8 @@ export interface StatedConstraints {
 
 /** 300, 1200, 1,200 or Indian grouping 1,20,000. */
 const NUM = String.raw`(\d{1,3}(?:,\d{2,3})+|\d{2,6})`;
-const RUPEE = String.raw`(?:₹|rs\.?|inr|rupees?)`;
+/** ₹, Rs, INR, rupees, and Hinglish spellings (rupaye, rupye, rupiya). */
+const RUPEE = String.raw`(?:₹|rs\.?|inr|rupees?|rup(?:a|ai)?y[ea]?|rupiy[ae])`;
 const TIME_UNIT = String.raw`(?:m|min|mins|minute|minutes|hr|hrs|hour|hours)\b`;
 
 const BUDGET_BEFORE = new RegExp(
@@ -32,7 +33,10 @@ const BUDGET_AFTER = new RegExp(
   String.raw`${RUPEE}?\s*${NUM}\s*${RUPEE}?\s*(?:se kam|se kum|se neeche|se niche|ke andar|ke under|ke neeche|tak(?! ?(?:min|minute))|or less|or below|max\b|budget|ka budget|me(?:in)?\b(?=.*\b(?:order|khana|food|chahiye|dinner|lunch)))`,
   "i",
 );
-const RUPEE_ONLY = new RegExp(String.raw`(?:₹|rs\.?\s?|inr\s?)${NUM}|${NUM}\s?(?:rs|rupees|inr)\b`, "i");
+const RUPEE_ONLY = new RegExp(
+  String.raw`(?:₹|rs\.?\s?|inr\s?)${NUM}|${NUM}\s?(?:rs|rupees|inr|rup(?:a|ai)?y[ea]?|rupiy[ae])\b`,
+  "i",
+);
 
 const ETA_PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => number]> = [
   [
@@ -53,6 +57,7 @@ const ALLERGY_WORDS = [
   "peanuts?",
   "groundnuts?",
   "moongphali",
+  "mungphali",
   "tree ?nuts?",
   "nuts?",
   "cashews?",

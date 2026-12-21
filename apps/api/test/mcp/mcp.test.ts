@@ -194,6 +194,73 @@ describe("MCP guardrails", () => {
   });
 });
 
+describe("MCP group orders and suggestions", () => {
+  it("starts a group order, checks out friends' dishes and keeps the confirmation step", async () => {
+    const client = await connect(await evalUser(t.app, ANYTHING));
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "start_group_order",
+        "view_group_order",
+        "checkout_group_order",
+        "get_suggestions",
+      ]),
+    );
+
+    expect(errorCode(await call(client, "checkout_group_order"))).toBe("GROUP_NOT_FOUND");
+    const started = await call(client, "start_group_order", { restaurant_id: "R001" });
+    expect(started.isError).toBeFalsy();
+    const code = data(started).group.code as string;
+    expect(data(started).next_steps).toContain(`/group/${code}`);
+    expect(errorCode(await call(client, "checkout_group_order"))).toBe("GROUP_EMPTY");
+
+    const joined = await fetch(`${base}/api/groups/${code}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Meera", diet: "jain" }),
+    }).then((r) => r.json() as Promise<{ participant: { participant_id: string; secret: string } }>);
+    const jainDish = findDish((d, r) => r.id === "R001" && d.jain_friendly);
+    const put = await fetch(`${base}/api/groups/${code}/items/${jainDish.id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Group-Participant": `${joined.participant.participant_id}.${joined.participant.secret}`,
+      },
+      body: JSON.stringify({ quantity: 2 }),
+    });
+    expect(put.status).toBe(200);
+
+    const viewed = await call(client, "view_group_order");
+    expect(data(viewed).group.items).toHaveLength(1);
+    const checkedOut = await call(client, "checkout_group_order", { code });
+    expect(checkedOut.isError).toBeFalsy();
+    expect(data(checkedOut).cart.items[0]).toMatchObject({
+      dish_id: jainDish.id,
+      quantity: 2,
+      added_by: "Meera",
+    });
+
+    expect(errorCode(await call(client, "place_order"))).toBe("CONFIRMATION_REQUIRED");
+    const preview = await call(client, "preview_order");
+    const placed = await call(client, "place_order", { confirmation_id: data(preview).confirmation_id });
+    expect(placed.isError).toBeFalsy();
+    await client.close();
+  });
+
+  it("suggests only dishes that are safe for the user", async () => {
+    const client = await connect(await evalUser(t.app, PEANUT_VEG));
+    const result = await call(client, "get_suggestions");
+    expect(result.isError).toBeFalsy();
+    const picks = data(result).suggestions.filter((s: { dish?: unknown }) => s.dish);
+    expect(picks.length).toBeGreaterThan(0);
+    for (const pick of picks) {
+      expect(pick.dish.veg_type).toBe("veg");
+      expect(pick.dish.allergens).not.toContain("peanut");
+    }
+    await client.close();
+  });
+});
+
 describe("MCP HTTP endpoint", () => {
   it("answers 401 with a bearer challenge when the token is missing or wrong", async () => {
     const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });

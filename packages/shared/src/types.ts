@@ -207,6 +207,7 @@ export type ChatEvent =
   | { type: "cart"; cart: CartView }
   | { type: "preview"; preview: OrderPreview }
   | { type: "order"; order: OrderView }
+  | { type: "group"; group: GroupOrderView }
   | { type: "error"; message: string; code?: string; retry_after_seconds?: number }
   | { type: "done"; usage: ChatUsage };
 
@@ -225,6 +226,7 @@ export interface StoredChatMessage {
   cards: Array<
     | { kind: "preview"; preview: OrderPreview }
     | { kind: "order"; order: OrderView }
+    | { kind: "group"; group: GroupOrderView }
     | { kind: "notice"; code: string; message: string }
   >;
 }
@@ -245,7 +247,7 @@ export interface GroupParticipantView {
 
 export interface GroupOrderView {
   code: string;
-  status: "OPEN" | "CHECKED_OUT" | "CANCELLED";
+  status: "OPEN" | "CHECKED_OUT" | "CANCELLED" | "EXPIRED";
   host_name: string;
   restaurant: RestaurantSummary;
   expires_at: string;
@@ -253,6 +255,8 @@ export interface GroupOrderView {
   items: Array<CartLine & { participant_id: string }>;
   total: number;
   share_path: string;
+  /** Full link to share, when the server knows the web app's address. */
+  share_url: string | null;
 }
 
 export interface ApiErrorBody {

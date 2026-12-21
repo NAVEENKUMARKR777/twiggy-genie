@@ -11,7 +11,14 @@ import {
 import { and, desc, eq } from "drizzle-orm";
 import type { AppContext } from "../context";
 import type { Db } from "../db/client";
-import { cartItems, orderConfirmations, orderEvents, orderItems, orders } from "../db/schema";
+import {
+  cartItems,
+  groupParticipants,
+  orderConfirmations,
+  orderEvents,
+  orderItems,
+  orders,
+} from "../db/schema";
 import { newConfirmationId, newOrderId, sha256 } from "../domain/ids";
 import {
   buildSchedule,
@@ -250,6 +257,14 @@ export async function placeOrder(
     const travel = travelFor(restaurant, preview.deliver_to).minutes;
     const maxPrep = Math.max(...lines.map((l) => l.prep_minutes));
     const orderId = newOrderId();
+    const guestLine = rows.find((r) => r.participantId);
+    const [group] = guestLine?.participantId
+      ? await tx
+          .select({ code: groupParticipants.groupCode })
+          .from(groupParticipants)
+          .where(eq(groupParticipants.id, guestLine.participantId))
+          .limit(1)
+      : [];
     await tx.insert(orders).values({
       id: orderId,
       userId: user.id,
@@ -265,6 +280,7 @@ export async function placeOrder(
       deliverTo: preview.deliver_to,
       warnings: preview.warnings.filter((w) => w.code !== "HIGH_VALUE_ORDER"),
       source,
+      groupCode: group?.code ?? null,
       placedAt: now,
     });
     await tx.insert(orderItems).values(

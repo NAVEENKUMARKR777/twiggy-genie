@@ -10,7 +10,7 @@ import { asc, eq } from "drizzle-orm";
 import type { AppContext } from "../context";
 import type { Db } from "../db/client";
 import { cartItems, groupParticipants } from "../db/schema";
-import type { SafetyConstraints } from "../domain/diet";
+import { mergeConstraints, type SafetyConstraints } from "../domain/diet";
 import { computeTotals, requiresReconfirmation } from "../domain/pricing";
 import { formatRupees } from "../domain/text";
 import { AppError, conflict, notFound, unprocessable } from "../lib/errors";
@@ -473,20 +473,35 @@ export async function updateCartItem(
     );
   }
   const point = deliveryPoint(user.profile);
+  let existingId = "";
   const rows = await ctx.db.transaction(async (tx) => {
     const current = await readCartRows(tx as unknown as Db, user.id);
-    const existing = current.find((r) => r.dishId === dish.id && r.participantId === null);
+    // The user's own line first; otherwise a line a group-order guest added for themselves.
+    const existing =
+      current.find((r) => r.dishId === dish.id && r.participantId === null) ??
+      current.find((r) => r.dishId === dish.id);
     if (!existing) {
       throw notFound("ITEM_NOT_IN_CART", `${dish.name} is not in the cart.`, {
         cart_dish_ids: current.map((r) => r.dishId),
       });
     }
+    existingId = existing.id;
     if (quantity === 0) {
       await tx.delete(cartItems).where(eq(cartItems.id, existing.id));
     } else {
       if (quantity > existing.quantity) {
         const restaurant = catalog.restaurantById.get(dish.restaurantId)!;
-        assertDishAllowed(catalog, dish, restaurant, eaterConstraints(user.profile, input), point);
+        const guest = existing.participantId
+          ? (await participantConstraints(tx as unknown as Db, [existing])).get(existing.participantId)
+          : undefined;
+        const constraints = guest
+          ? mergeConstraints(guest, {
+              diet: input.diet,
+              allergens: input.avoid_allergens,
+              keywords: input.avoid_keywords,
+            })
+          : eaterConstraints(user.profile, input);
+        assertDishAllowed(catalog, dish, restaurant, constraints, point, guest?.name ?? "the user");
         if (input.max_total !== undefined) {
           const others = current
             .filter((r) => r.id !== existing.id)
@@ -510,9 +525,10 @@ export async function updateCartItem(
     return readCartRows(tx as unknown as Db, user.id);
   });
   const cart = await buildCartView(ctx, user, rows, input);
+  const updated = rows.find((r) => r.id === existingId);
   return {
     cart,
-    line: quantity > 0 ? toCartLine(dish, quantity) : null,
+    line: quantity > 0 ? toCartLine(dish, quantity, updated?.addedBy ?? null) : null,
     message:
       quantity === 0
         ? `Removed ${dish.name}. Cart total ${formatRupees(cart.total)}.`

@@ -120,6 +120,35 @@ const GENIE_TOOLS: Record<string, LlmToolDef["function"]> = {
     description: "The user's usual dishes and recent orders, for 'my usual' or 'same as last time'.",
     parameters: { type: "object", properties: {} },
   },
+  get_suggestions: {
+    name: "get_suggestions",
+    description:
+      "Safe picks for right now (meal time, weather, the user's usual). Use when they are undecided.",
+    parameters: { type: "object", properties: {} },
+  },
+  start_group_order: {
+    name: "start_group_order",
+    description:
+      "Start a group order from one restaurant; friends add their own dishes through a share link.",
+    parameters: {
+      type: "object",
+      properties: { restaurant_id: { type: "string" } },
+      required: ["restaurant_id"],
+    },
+  },
+  checkout_group_order: {
+    name: "checkout_group_order",
+    description: "Move everyone's dishes from the user's open group order into the cart.",
+    parameters: {
+      type: "object",
+      properties: {
+        replace_cart: {
+          type: "boolean",
+          description: "Only after the user agreed to drop another restaurant's cart.",
+        },
+      },
+    },
+  },
 };
 
 const REPLACE_CART_ITEM: LlmToolDef["function"] = {
@@ -144,7 +173,7 @@ const REPLACE_CART_ITEM: LlmToolDef["function"] = {
 };
 
 /** MCP tools the model never sees: orders are placed by code after the user's yes. */
-export const HIDDEN_FROM_MODEL = new Set(["place_order", "get_profile"]);
+export const HIDDEN_FROM_MODEL = new Set(["place_order", "get_profile", "view_group_order"]);
 
 /**
  * The model's tool list, in the server's stable order: Genie's lean version of each MCP tool

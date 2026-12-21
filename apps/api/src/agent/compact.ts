@@ -173,6 +173,34 @@ export function compactForModel(name: string, ok: boolean, data: Json): unknown 
         typical_spend: data.preferences?.typical_spend,
         recent_orders: (data.orders ?? []).slice(0, 3).map(order),
       };
+    case "get_suggestions":
+      return {
+        slot: data.slot,
+        weather: data.weather?.summary ?? null,
+        picks: (data.suggestions ?? []).map((s: Json) =>
+          s.dish
+            ? {
+                why: s.title,
+                dish_id: s.dish.dish_id,
+                name: s.dish.name,
+                restaurant: s.dish.restaurant_name,
+                restaurant_id: s.dish.restaurant_id,
+                price: s.dish.price,
+                eta_min: s.dish.eta_minutes,
+              }
+            : { why: s.title, ask: s.prompt },
+        ),
+      };
+    case "start_group_order":
+      return {
+        code: data.group?.code,
+        share_link: data.group?.share_url ?? data.group?.share_path,
+        restaurant: data.group?.restaurant?.name,
+        shown_to_user: true,
+        open_for: "3 hours",
+      };
+    case "checkout_group_order":
+      return { done: data.message, cart: cart(data.cart) };
     default:
       return data;
   }
@@ -214,6 +242,12 @@ export function summarize(name: string, ok: boolean, data: Json): string {
       return `${data.order_id} cancelled`;
     case "get_order_history":
       return `${data.preferences?.order_count ?? 0} past orders, ${data.preferences?.usual_items?.length ?? 0} usual dishes`;
+    case "get_suggestions":
+      return `${data.suggestions?.length ?? 0} picks for ${String(data.slot ?? "now").toLowerCase()}`;
+    case "start_group_order":
+      return `Group ${data.group?.code} open at ${data.group?.restaurant?.name}`;
+    case "checkout_group_order":
+      return truncate(String(data.message ?? "Group order moved to the cart"), 160);
     default:
       return "Done";
   }

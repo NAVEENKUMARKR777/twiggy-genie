@@ -332,6 +332,46 @@ describe("Genie", () => {
   });
 });
 
+describe("Genie bonuses", () => {
+  it("understands a yes typed or spoken in Devanagari", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    llm.script(use("add_to_cart", { dish_id: plain.id, note: "Added." }));
+    const first = await chat(token, `add ${plain.name}`);
+    const yes = await chat(token, "हाँ, ऑर्डर कर दो", first.conversationId);
+    expect(yes.of("order")[0]?.order.status).toBe("PLACED");
+    expect(llm.requests).toHaveLength(1);
+  });
+
+  it("starts a group order and shows the share link card", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    llm.script(use("start_group_order", { restaurant_id: "R001" }), say("Share the link with your friends."));
+    const res = await chat(token, "start a group order from Chaat Hub 1");
+    const names = llm.requests[0]!.tools!.map((tool) => tool.function.name);
+    expect(names).toEqual(
+      expect.arrayContaining(["start_group_order", "checkout_group_order", "get_suggestions"]),
+    );
+    expect(names).not.toContain("view_group_order");
+    const group = res.of("group")[0]?.group;
+    expect(group?.share_path).toMatch(/^\/group\/[A-Z0-9]{6}$/);
+    expect(res.of("preview")).toHaveLength(0);
+  });
+
+  it("checks out a group order into the cart and previews it", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    const started = await request(t.app).post("/api/groups").set(auth(token)).send({ restaurant_id: "R001" });
+    const { group, participant } = started.body;
+    await request(t.app)
+      .put(`/api/groups/${group.code}/items/${plain.id}`)
+      .set("X-Group-Participant", `${participant.participant_id}.${participant.secret}`)
+      .send({ quantity: 2 });
+    llm.script(use("checkout_group_order"), say("Everyone's dishes are in the cart."));
+    const res = await chat(token, "check out the group order");
+    expect(res.of("cart").at(-1)?.cart.items[0]).toMatchObject({ dish_id: plain.id, quantity: 2 });
+    expect(res.of("preview")).toHaveLength(1);
+    expect(await ordersOf(token)).toHaveLength(0);
+  });
+});
+
 describe("injectStated", () => {
   it("only tightens the model's arguments", () => {
     const stated = {

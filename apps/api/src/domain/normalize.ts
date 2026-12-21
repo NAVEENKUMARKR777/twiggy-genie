@@ -98,7 +98,17 @@ const ALLERGEN_WORDS: Record<string, Allergen[]> = (() => {
     for (const w of words) map[w] = tags;
   };
   add(
-    ["peanut", "peanuts", "groundnut", "groundnuts", "moongphali", "mungfali", "peanut butter"],
+    [
+      "peanut",
+      "peanuts",
+      "groundnut",
+      "groundnuts",
+      "moongphali",
+      "mungphali",
+      "mungfali",
+      "moongfali",
+      "peanut butter",
+    ],
     ["peanut"],
   );
   add(

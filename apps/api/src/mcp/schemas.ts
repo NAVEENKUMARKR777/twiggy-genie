@@ -269,3 +269,59 @@ export const HistoryOutput = z.looseObject({
   }),
   orders: z.array(OrderOutput),
 });
+
+// ---------------------------------------------------------------- group orders and suggestions
+
+export const GroupStartInputSchema = z.object({
+  restaurant_id: z
+    .string()
+    .min(1)
+    .max(80)
+    .describe(
+      "Restaurant for the group order (id like R001, or its exact name). It must be accepting orders.",
+    ),
+});
+
+export const GroupRefInputSchema = z.object({
+  code: z
+    .string()
+    .max(12)
+    .optional()
+    .describe("Group code from start_group_order. Defaults to the user's latest open group order."),
+});
+
+export const GroupCheckoutInputSchema = GroupRefInputSchema.extend({
+  replace_cart: z
+    .boolean()
+    .optional()
+    .describe("Set true only after the user agreed to replace a cart holding another restaurant's items."),
+});
+
+export const GroupOutput = z.looseObject({
+  code: z.string(),
+  status: z.string(),
+  restaurant: Restaurant,
+  participants: z.array(
+    z.looseObject({ participant_id: z.string(), name: z.string(), is_host: z.boolean() }),
+  ),
+  items: z.array(CartLine),
+  total: z.number(),
+  share_path: z.string(),
+  share_url: z.string().nullable(),
+});
+
+export const GroupStartOutput = z.looseObject({ group: GroupOutput, next_steps: z.string() });
+
+export const GroupViewOutput = z.looseObject({ group: GroupOutput.nullable() });
+
+export const GroupCheckoutOutput = z.looseObject({
+  cart: CartOutput,
+  replaced_cart: z.boolean(),
+  message: z.string(),
+});
+
+export const SuggestionsOutput = z.looseObject({
+  slot: z.string(),
+  weather: z.looseObject({ summary: z.string() }).nullable(),
+  suggestions: z.array(z.looseObject({ title: z.string(), reason: z.string(), prompt: z.string() })),
+});
