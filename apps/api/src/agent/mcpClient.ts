@@ -1,11 +1,12 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { AppContext } from "../context";
 import { type McpAuthExtra, mcpHandlerFor } from "../mcp/http";
+import { toolErrorOf } from "../mcp/tools";
 import type { UserContext } from "../services/users";
 
 export interface ToolOutcome {
   ok: boolean;
-  /** structuredContent of the result: the data on success, { error: {...} } on failure. */
+  /** The result's structuredContent on success; on failure, { error: {...} } read from its text. */
   // biome-ignore lint/suspicious/noExplicitAny: tool results are loosely typed JSON
   data: any;
 }
@@ -63,11 +64,7 @@ export class GenieMcpClient {
       content?: Array<{ type: string; text?: string }>;
     };
     if (result.isError) {
-      const text = result.content?.find((c) => c.type === "text")?.text ?? "The tool failed.";
-      const data = result.structuredContent ?? {
-        error: { code: "TOOL_ERROR", message: text.split("\n")[0] },
-      };
-      return { ok: false, data };
+      return { ok: false, data: toolErrorOf(result.content?.find((c) => c.type === "text")?.text) };
     }
     return { ok: true, data: result.structuredContent ?? {} };
   }

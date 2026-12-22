@@ -53,14 +53,38 @@ export interface ToolResult {
   isError?: boolean;
 }
 
-/** Business errors become tool results with isError, a stable code and details clients can act on. */
+export interface ToolErrorPayload {
+  error: { code: string; message: string; [key: string]: unknown };
+}
+
+/**
+ * Business errors become tool results with isError, a stable code and details clients can act on.
+ * The details travel only as text, never as structuredContent: clients on the v1 TypeScript SDK
+ * (MCP Inspector among them) check any structuredContent against the tool's success output schema,
+ * even on an error, and would turn the whole result into a schema exception the agent cannot read.
+ */
 export function errorResult(code: string, message: string, details?: Record<string, unknown>): ToolResult {
-  const payload = { error: { code, message, ...(details ?? {}) } };
+  const payload: ToolErrorPayload = { error: { code, message, ...(details ?? {}) } };
   return {
     isError: true,
     content: [{ type: "text", text: `${code}: ${message}\n${JSON.stringify(payload)}` }],
-    structuredContent: payload,
   };
+}
+
+/** Reads an error result's text back into its payload: `CODE: message`, then the JSON. */
+export function toolErrorOf(text: string | undefined): ToolErrorPayload {
+  const body = text ?? "";
+  const newline = body.indexOf("\n");
+  if (newline > -1) {
+    try {
+      const parsed = JSON.parse(body.slice(newline + 1)) as Partial<ToolErrorPayload>;
+      if (typeof parsed?.error?.code === "string") return parsed as ToolErrorPayload;
+    } catch {
+      // Not one of ours (for example the SDK's own input validation message).
+    }
+  }
+  const firstLine = (newline > -1 ? body.slice(0, newline) : body).trim();
+  return { error: { code: "TOOL_ERROR", message: firstLine || "The tool failed." } };
 }
 
 /** Runs a tool body: success → structured JSON (also as text); business error → isError result. */

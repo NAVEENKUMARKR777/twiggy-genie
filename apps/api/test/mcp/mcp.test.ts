@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RAW_DISHES } from "../../src/data/dataset";
-import { REQUIRED_TOOLS } from "../../src/mcp/tools";
+import { REQUIRED_TOOLS, toolErrorOf } from "../../src/mcp/tools";
 import { evalUser, findDish, startTestApp, type TestApp } from "../helpers";
 
 let t: TestApp;
@@ -47,7 +47,9 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
 
 // biome-ignore lint/suspicious/noExplicitAny: test access to structured tool output
 const data = (r: CallResult) => r.structuredContent as any;
-const errorCode = (r: CallResult) => (r.structuredContent?.error as { code?: string } | undefined)?.code;
+const textOf = (r: CallResult) => r.content.find((c) => c.type === "text")?.text;
+const errorOf = (r: CallResult) => (r.isError ? toolErrorOf(textOf(r)).error : undefined);
+const errorCode = (r: CallResult) => errorOf(r)?.code;
 
 const PEANUT_VEG = { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 };
 const ANYTHING = { diet: "nonveg", allergens: [], city: "Bengaluru" };
@@ -120,7 +122,10 @@ describe("MCP guardrails", () => {
     const res = await call(client, "add_to_cart", { dish_id: peanut.id });
     expect(res.isError).toBe(true);
     expect(errorCode(res)).toBe("ALLERGEN_CONFLICT");
-    expect((data(res).error.alternatives as unknown[]).length).toBeGreaterThan(0);
+    expect(errorOf(res)?.alternatives).not.toHaveLength(0);
+    // The details are text only: v1 SDK clients check any structuredContent against the output schema.
+    expect(res.structuredContent).toBeUndefined();
+    expect(textOf(res)).toMatch(/^ALLERGEN_CONFLICT: /);
 
     const meat = findDish((d, r) => r.city === "Bengaluru" && r.is_open && d.veg_type === "nonveg");
     expect(errorCode(await call(client, "add_to_cart", { dish_id: meat.id }))).toBe("DIET_CONFLICT");

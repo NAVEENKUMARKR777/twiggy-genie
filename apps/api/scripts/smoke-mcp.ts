@@ -53,15 +53,21 @@ async function connect(bearer: string): Promise<Client> {
   return client;
 }
 
-type Result = { isError?: boolean; structuredContent?: Record<string, unknown> };
+type Result = {
+  isError?: boolean;
+  structuredContent?: Record<string, unknown>;
+  content?: Array<{ type: string; text?: string }>;
+};
 // biome-ignore lint/suspicious/noExplicitAny: smoke script reads loosely typed tool output
 type Any = any;
 
 async function call(client: Client, name: string, args: Record<string, unknown> = {}): Promise<Result> {
   return (await client.callTool({ name, arguments: args })) as Result;
 }
-const code = (r: Result) => (r.structuredContent as Any)?.error?.code as string | undefined;
-const data = (r: Result) => r.structuredContent as Any;
+const textOf = (r: Result) => r.content?.find((c) => c.type === "text")?.text ?? "";
+/** Errors travel as text, `CODE: message` then JSON, so clients that validate structuredContent can read them. */
+const code = (r: Result) => (r.isError ? textOf(r).split(":")[0] : undefined);
+const data = (r: Result) => (r.isError ? textOf(r) : r.structuredContent) as Any;
 
 async function main() {
   console.log(`Smoke test against ${base}\n`);
@@ -89,9 +95,12 @@ async function main() {
   const cheapest = [...(data(menu).dishes as Any[])].sort((a, b) => a.price - b.price)[0];
 
   check("add_to_cart works", !(await call(open, "add_to_cart", { dish_id: dish.dish_id })).isError);
+  const noId = await call(open, "place_order", {});
+  check("place_order without confirmation_id fails", code(noId) === "CONFIRMATION_REQUIRED", data(noId));
   check(
-    "place_order without confirmation_id fails",
-    code(await call(open, "place_order", {})) === "CONFIRMATION_REQUIRED",
+    "tool errors carry no structuredContent, so strict clients can read them",
+    noId.structuredContent === undefined,
+    noId.structuredContent,
   );
 
   const preview = await call(open, "preview_order");

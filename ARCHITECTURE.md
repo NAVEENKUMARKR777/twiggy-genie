@@ -154,13 +154,13 @@ Each turn is capped at 6 model steps and 10 tool calls, and repeated identical c
 
 The brief leaves a few things open. Each is settled by a rule that holds under every plausible reading, rather than by a configuration switch:
 
-| Question         | Rule                                                                                                                                                                                            |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Delivery city    | Search, suggestions and Genie default to the profile city. Ordering from another city is allowed, with an `OUTSIDE_DELIVERY_CITY` warning and the real ETA. Genie offers local options instead. |
-| Opening hours    | `is_open` is authoritative, as the dataset README states. Posted hours are shown as information, so tests never fail because of the hour they run at.                                           |
-| Budgets          | A stated budget is a hard cap. The profile budget is a soft guide that adds a warning. Above ₹2,000, the two-call protocol applies.                                                             |
-| Eval token input | Lenient: synonyms for diets and allergens, city aliases (Bangalore, Bombay, Gurugram…), allergens as an array or a comma list, JSON without a content type.                                     |
-| Tool errors      | Business failures come back as tool results with `isError`, a code and a clear next step. They are never protocol errors, so any client can read them.                                          |
+| Question         | Rule                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Delivery city    | Search, suggestions and Genie default to the profile city. Ordering from another city is allowed, with an `OUTSIDE_DELIVERY_CITY` warning and the real ETA. Genie offers local options instead.                                                                          |
+| Opening hours    | `is_open` is authoritative, as the dataset README states. Posted hours are shown as information, so tests never fail because of the hour they run at.                                                                                                                    |
+| Budgets          | A stated budget is a hard cap. The profile budget is a soft guide that adds a warning. Above ₹2,000, the two-call protocol applies.                                                                                                                                      |
+| Eval token input | Lenient: synonyms for diets and allergens, city aliases (Bangalore, Bombay, Gurugram…), allergens as an array or a comma list, JSON without a content type.                                                                                                              |
+| Tool errors      | Business failures come back as tool results with `isError`, a code and a clear next step. They are never protocol errors, and their details are text only, because v1 SDK clients check any `structuredContent` against the success schema. So any client can read them. |
 
 ## Order simulator
 

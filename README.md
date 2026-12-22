@@ -146,7 +146,7 @@ Open the web app and pick a demo persona; each click creates your own private co
 
 ## MCP tools
 
-The eight contract tools keep the exact names from the brief. Every tool has typed zod input and output schemas and annotations. Each result carries `structuredContent` plus the same JSON as text.
+The eight contract tools keep the exact names from the brief. Every tool has typed zod input and output schemas and annotations. Each successful result carries `structuredContent` plus the same JSON as text.
 
 | Tool                 | Key inputs                                                                                                                                          | What it does                                                                                                                                                                                                                                                |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -160,7 +160,7 @@ The eight contract tools keep the exact names from the brief. Every tool has typ
 | `cancel_order`       | `order_id`, `reason`                                                                                                                                | Allowed while PLACED, ACCEPTED or PREPARING.                                                                                                                                                                                                                |
 | Extras               |                                                                                                                                                     | `update_cart_item`, `clear_cart`, `get_profile`, `get_order_history` (with learned preferences), `get_suggestions`, `start_group_order`, `view_group_order`, `checkout_group_order`                                                                         |
 
-Business failures come back as tool results with `isError: true`, a machine-readable code and a clear next step. The codes are:
+Business failures come back as tool results with `isError: true`, a machine-readable code and a clear next step. The details are text only, `CODE: message` followed by the JSON, so clients that check `structuredContent` against the success schema can still read them. The codes are:
 
 `ALLERGEN_CONFLICT`, `DIET_CONFLICT`, `RESTAURANT_CLOSED`, `BUDGET_LIMIT`, `CART_RESTAURANT_CONFLICT`, `CONFIRMATION_REQUIRED`, `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `RECONFIRMATION_REQUIRED`, `CANNOT_CANCEL`, `ORDER_NOT_FOUND`
 
@@ -317,6 +317,7 @@ Things that broke or surprised me during the build, and what changed:
 - **Restaurant names weren't accepted as ids.** The model passed "Dosa Express 2" as `restaurant_id`, search rejected it, and the model ordered from another restaurant without saying so. `restaurant_id` now takes an id or an exact name, and a restaurant in another city comes back with a note that says so.
 - **The simulated user missed questions without a question mark.** "Let me know which one you'd like." ended eval conversations early. The simulated user and Genie's clarification counter now recognise those forms too.
 - **One eval case was wrong.** "Butter chicken under 200" expected a refusal, but Bengaluru has butter chicken at ₹184. It is now "under 150", which nothing meets.
+- **Every guardrail refusal broke in MCP Inspector.** Error results carried their details in `structuredContent`, shaped `{ error: … }`. Clients on the v1 TypeScript SDK, Inspector among them, check that against the tool's success output schema even on an error. So each `ALLERGEN_CONFLICT`, `BUDGET_LIMIT` or `RECONFIRMATION_REQUIRED` reached the agent as a schema exception, without the reason or the safe alternatives. My own tests used the v2 client, which skips that check, so they passed. Errors now carry their details as text only, and a test drives every tool through the v1 client.
 - **An advisory lock could outlive its migration on Neon.** Cold starts migrate and seed under `pg_advisory_lock`, so two instances never seed at once. Neon's pooled endpoint runs PgBouncer in transaction mode, where the lock can be taken on one backend and released on another, leaving it held. That step now opens its own session on the direct endpoint.
 - **The functions ran on the other side of the world from the database.** The API was deployed to Singapore (`sin1`) while Neon's default region is `us-east-1`, so every query crossed the Pacific. The functions now run in `iad1`, next to the database.
 

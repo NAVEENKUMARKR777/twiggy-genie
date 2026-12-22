@@ -39,6 +39,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@twiggy/shared": "workspace:*",
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
