@@ -9,7 +9,7 @@ import { seedCatalog, seedDemoUsers } from "../src/db/seed";
  * descriptions) and creates any missing demo logins with their order history.
  */
 const env = loadEnv();
-const handle = await connectDb(env.DATABASE_URL);
+const handle = await connectDb(env.DATABASE_URL, { directUrl: env.DATABASE_URL_UNPOOLED });
 try {
   await handle.exclusive(async (db) => {
     await runMigrations(db, handle.kind);

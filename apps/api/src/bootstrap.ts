@@ -30,7 +30,7 @@ export async function createRuntime(env: Env, overrides: Partial<AppContext> = {
         "*.password",
       ],
     });
-  const handle = await connectDb(env.DATABASE_URL);
+  const handle = await connectDb(env.DATABASE_URL, { directUrl: env.DATABASE_URL_UNPOOLED });
   await ensureDatabase(handle, { autoMigrate: env.AUTO_MIGRATE, demoPassword: env.DEMO_PASSWORD, log });
 
   const groq = env.GROQ_API_KEY

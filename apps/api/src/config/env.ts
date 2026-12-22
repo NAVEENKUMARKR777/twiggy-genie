@@ -23,6 +23,11 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   /** postgres://… for Postgres (Neon), or pglite:<dir> / pglite:memory for the embedded database. */
   DATABASE_URL: z.string().min(1).default("pglite:./.pglite"),
+  /**
+   * Direct (non-pooled) Postgres URL, used to migrate and seed under a lock. The Neon integration
+   * sets it; without it, a Neon "-pooler" host is turned into its direct host.
+   */
+  DATABASE_URL_UNPOOLED: z.string().optional(),
   /** Public base URL of this API, used in token responses and client configs. */
   PUBLIC_API_URL: z.string().url().optional(),
   /** Public base URL of the web app, used for group-order share links. */
