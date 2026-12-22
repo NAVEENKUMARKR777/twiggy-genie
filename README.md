@@ -240,17 +240,18 @@ To use a real Postgres, set `DATABASE_URL=postgres://…` in `apps/api/.env`.
 
 Two Vercel Hobby projects from the same repository, plus a Neon Free database. None of them needs a card.
 
-1. **Database: Neon.** Create a project (AWS Singapore is closest to the `sin1` functions). Copy the **pooled** connection string. To migrate and seed ahead of time, run `DATABASE_URL=<direct url> pnpm db:migrate && pnpm db:seed` locally; otherwise `AUTO_MIGRATE=true` does it on first start.
-2. **API project.** Import the repository, set Root Directory to `apps/api` and Framework to Other. `apps/api/vercel.json` already sets the build, the function (300 s, region `sin1`) and the rewrites. Environment variables:
+1. **Database: Neon.** Add Neon from the Vercel Marketplace and connect it to the API project. That sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct). Keep the functions in the same region as the database: `apps/api/vercel.json` uses `iad1`, next to Neon's default `us-east-1`. To migrate and seed ahead of time, run `pnpm db:seed` locally with both URLs set. Otherwise `AUTO_MIGRATE=true` does it on first start.
+2. **API project.** Import the repository, set Root Directory to `apps/api` and Framework to Other. `apps/api/vercel.json` already sets the build, the function (300 s, region `iad1`) and the rewrites. Environment variables:
 
-   | Variable         | Value                                                  |
-   | ---------------- | ------------------------------------------------------ |
-   | `DATABASE_URL`   | the Neon pooled URL                                    |
-   | `AUTO_MIGRATE`   | `true`                                                 |
-   | `GROQ_API_KEY`   | your key                                               |
-   | `NODEJS_HELPERS` | `0` (Express reads raw request bodies itself)          |
-   | `PUBLIC_API_URL` | `https://<api>.vercel.app`                             |
-   | `PUBLIC_WEB_URL` | `https://<web>.vercel.app` (used in group share links) |
+   | Variable                | Value                                                                 |
+   | ----------------------- | --------------------------------------------------------------------- |
+   | `DATABASE_URL`          | the Neon pooled URL (set by the integration)                          |
+   | `DATABASE_URL_UNPOOLED` | the direct URL (set by the integration), used to migrate under a lock |
+   | `AUTO_MIGRATE`          | `true`                                                                |
+   | `GROQ_API_KEY`          | your key                                                              |
+   | `NODEJS_HELPERS`        | `0` (Express reads raw request bodies itself)                         |
+   | `PUBLIC_API_URL`        | `https://<api>.vercel.app`                                            |
+   | `PUBLIC_WEB_URL`        | `https://<web>.vercel.app` (used in group share links)                |
 
 3. **Web project.** Import the same repository, set Root Directory to `apps/web` (Next.js is detected). Environment variables:
    - `NEXT_PUBLIC_API_URL=https://<api>.vercel.app`, so the browser streams chat and tracking straight from the API;

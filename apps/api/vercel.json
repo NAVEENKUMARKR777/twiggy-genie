@@ -4,7 +4,7 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build",
   "outputDirectory": "public",
-  "regions": ["sin1"],
+  "regions": ["iad1"],
   "functions": {
     "api/index.js": {
       "maxDuration": 300,
