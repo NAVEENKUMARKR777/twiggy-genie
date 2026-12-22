@@ -4,12 +4,12 @@
 
 Diet, allergies, budgets, the "always confirm before ordering" rule and injected restaurant text are all enforced **in server code**. A careless or compromised client still cannot order something unsafe, or order anything without a confirmed preview.
 
-|              |                                                                                           |
-| ------------ | ----------------------------------------------------------------------------------------- |
-| Web app      | `https://<web>.vercel.app` (Genie, cart, tracking, profile and tokens, group orders)      |
-| MCP endpoint | `https://<web>.vercel.app/mcp` (Streamable HTTP, bearer token). The API origin works too. |
-| Test token   | `POST https://<web>.vercel.app/api/eval/token`, see below                                 |
-| Health       | `GET https://<web>.vercel.app/health`                                                     |
+|              |                                                                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web app      | `https://twiggy-genie-phi.vercel.app` (Genie, cart, tracking, profile and tokens, group orders)                                                |
+| MCP endpoint | `https://twiggy-genie-phi.vercel.app/mcp` (Streamable HTTP, bearer token). The API origin `https://twiggy-genie-api.vercel.app/mcp` works too. |
+| Test token   | `POST https://twiggy-genie-phi.vercel.app/api/eval/token`, see below                                                                           |
+| Health       | `GET https://twiggy-genie-phi.vercel.app/health`                                                                                               |
 
 Design notes, guardrail layers and the walkthrough answers are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -20,7 +20,7 @@ Design notes, guardrail layers and the walkthrough answers are in [ARCHITECTURE.
 ### 1. Get a test token
 
 ```bash
-curl -s -X POST https://<web>.vercel.app/api/eval/token \
+curl -s -X POST https://twiggy-genie-phi.vercel.app/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -29,16 +29,17 @@ curl -s -X POST https://<web>.vercel.app/api/eval/token \
 {
   "token": "tg_eval_…",
   "token_type": "Bearer",
-  "expires_at": "2027-01-20T10:00:00.000Z",
+  "expires_at": "2027-01-21T02:50:15.617Z",
   "user_id": "…",
   "profile": {
     "diet": "veg",
     "allergens": ["peanut"],
     "city": "Bengaluru",
+    "address_line": "City Centre, Bengaluru",
     "default_budget": 500,
-    "address_line": "…"
+    "is_eval": true
   },
-  "mcp": { "url": "https://<web>.vercel.app/mcp", "transport": "streamable-http" }
+  "mcp": { "url": "https://twiggy-genie-api.vercel.app/mcp", "transport": "streamable-http" }
 }
 ```
 
@@ -65,7 +66,7 @@ Use the URL above with the header `Authorization: Bearer <token>`. Signed-in use
       "args": [
         "-y",
         "mcp-remote",
-        "https://<web>.vercel.app/mcp",
+        "https://twiggy-genie-phi.vercel.app/mcp",
         "--header",
         "Authorization:${TWIGGY_AUTH}"
       ],
@@ -82,7 +83,10 @@ Use the URL above with the header `Authorization: Bearer <token>`. Signed-in use
 ```json
 {
   "mcpServers": {
-    "twiggy": { "url": "https://<web>.vercel.app/mcp", "headers": { "Authorization": "Bearer <token>" } }
+    "twiggy": {
+      "url": "https://twiggy-genie-phi.vercel.app/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
   }
 }
 ```
@@ -96,7 +100,7 @@ Use the URL above with the header `Authorization: Bearer <token>`. Signed-in use
   "servers": {
     "twiggy": {
       "type": "http",
-      "url": "https://<web>.vercel.app/mcp",
+      "url": "https://twiggy-genie-phi.vercel.app/mcp",
       "headers": { "Authorization": "Bearer <token>" }
     }
   }
@@ -108,7 +112,7 @@ Use the URL above with the header `Authorization: Bearer <token>`. Signed-in use
 <summary>Claude Code</summary>
 
 ```bash
-claude mcp add --transport http twiggy https://<web>.vercel.app/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http twiggy https://twiggy-genie-phi.vercel.app/mcp --header "Authorization: Bearer <token>"
 ```
 </details>
 
@@ -124,7 +128,7 @@ Set Transport to Streamable HTTP, paste the URL, and add the token under Authent
 Or run the contract smoke test, which uses no LLM, against any deployment:
 
 ```bash
-pnpm smoke --base-url https://<web>.vercel.app
+pnpm smoke --base-url https://twiggy-genie-phi.vercel.app
 ```
 
 ### 3. Or use the web app
