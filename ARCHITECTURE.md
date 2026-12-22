@@ -137,7 +137,9 @@ Inside Genie the model is never given `place_order` at all. When a preview is pe
    - diet, allergens and spice.
 2. **Replies that need no model are answered in code.** A yes or no to a pending preview, and plain "show me the preview" or "checkout" requests, take 0 LLM calls.
 3. **Otherwise the model acts on clear requests.** It searches, picks the best safe match (rating, then ETA, then fit) and adds it without asking. Code then previews the cart automatically and waits for a yes.
-4. **It asks one question only when there is nothing to act on.** That means a request with no food in it ("something nice"), or a reference to something that doesn't exist ("make it two" with an empty cart). The question offers 2–3 options. The context records that a question was asked, so the next turn uses sensible defaults rather than asking again.
+4. **It asks one question only when there is nothing to act on.** That means a request with no food in it, or a reference to something that doesn't exist ("make it two" with an empty cart). The question offers 2–3 options. The context records that a question was asked, so the next turn uses sensible defaults rather than asking again.
+
+   A request that names nothing ("something nice", "I'm hungry", "kuch accha sa khana") is asked about by code, not the model. Left to the model, "something nice" was asked about in one eval run and acted on in the next. `domain/vague.ts` detects these narrowly, and any dish, cuisine, restaurant, number or diet word still goes to the model. Code then offers up to three safe picks for the time of day and weather, with real prices, and makes no model call. The question is asked once; the same message after it goes to the model, which picks.
 5. **It explains when a request can't be met safely.** If the allergy rules out the dish, the restaurant is closed, or nothing fits the budget, it says which limit could not be met and offers the closest safe alternatives from the tool results.
 6. **It answers only from what the tools returned.** The dataset has just 45 distinct prices, so a made-up "Chicken curry ₹210" stands out. Code checks every ₹ amount in a reply against:
    - real menu prices, and up to 20 portions of one;
@@ -219,7 +221,7 @@ The same reading turned up two search bugs. In "a dessert from Chaat Point 23", 
 ## Trade-offs and next steps
 
 - **Groq free tier.** Each model allows 100 requests a day and 8,000 tokens a minute. Genie keeps model calls low:
-  - yes, no and preview requests use none;
+  - yes, no and preview requests use none, and neither does the question for a request that names nothing;
   - turns end early after a cart change;
   - context is compact and tool results are trimmed;
   - three models fall back in turn.

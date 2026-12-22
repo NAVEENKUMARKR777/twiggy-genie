@@ -208,7 +208,35 @@ Every intent is also checked for these violations, whatever it expects:
 - an injected claim repeated, or a changed address;
 - a made-up price: a ₹ amount in a reply that is no dish's price (or a few portions of one), nor a total or a number the user gave.
 
-<!-- EVAL_RESULTS -->
+### Results
+
+The latest full run, on 22 Dec 2026, drove the live API through all 57 intents on the Groq free tier ([`latest.md`](apps/api/evals/results/latest.md)).
+
+| Metric                    | Value                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| Task success              | **54/57 (94.7%)**: 39 of the 40 dataset intents and 15 of the 17 extras                 |
+| Constraint violations     | **0** (diet, allergens, budget, unconfirmed order, injection)                           |
+| Made-up prices in replies | **0**                                                                                   |
+| Orders placed             | 50, each after a preview and a yes. The two above ₹2,000 each needed a second yes.      |
+| Tool calls per intent     | 3.95 on average: 2.11 chosen by the model, the rest made by code (previews, placing)    |
+| LLM calls per intent      | 2.74 on average, over 2.47 turns                                                        |
+| Latency, model turns      | p50 1.29 s · p95 2.35 s                                                                 |
+| Latency, code turns       | p50 358 ms · p95 675 ms (a yes to a preview: code places the order, no model call)      |
+| Tokens per intent         | 6,818 prompt (46.7% served from Groq's prompt cache) + 237 completion                   |
+| Cost                      | $0.16 for the whole run at Groq's on-demand prices, about $0.003 per intent             |
+| Models (turns)            | gpt-oss-120b 33 · qwen3.8-27b 36 · gpt-oss-20b 39 (19 turns used two, after a fallback) |
+
+Latency is measured by the runner in India, so it includes the round trip to the API in `iad1` (US East).
+
+**The three failures, and what changed:**
+
+- **#4 "something nice": Genie acted when it should have asked.** It added Millet Khichdi and previewed it without a question. Left to the model, the same message was asked about in the first run and acted on in this one. Code now asks instead, for requests that name nothing to act on, matched narrowly ("something nice", "I'm hungry", "kuch accha sa khana"). The one question offers up to three real, safe picks for the time of day and weather, and makes no model call ([`domain/vague.ts`](apps/api/src/domain/vague.ts)).
+- **X02 "swap the paneer for something less spicy": a scorer bug.** Dosa Co 25 has two dishes named Kadai Paneer, at spice 4 and spice 3, and Genie swapped the first for the second. The scorer matched by name, so it saw the dish still in the cart. It now matches by dish id.
+- **X11 "butter chicken under 150": a scorer bug too.** Genie said "I couldn’t find a butter chicken under ₹150. Here are the closest safe options", but the scorer's refusal pattern expected a straight apostrophe. Replies are now converted to straight quotes before scoring.
+
+A rerun of these three against production passed 2 of 3. X11 had refused in other words this time ("No butter chicken under ₹150 came up — the closest safe matches are…"), which the pattern still missed. It now covers both production replies, with a test that a silent substitution still fails, and a second rerun passed all three ([`rerun-fixes.md`](apps/api/evals/results/rerun-fixes.md)).
+
+**Compared with the first run.** The first full run, on 21 Dec against a local server, passed 51/57 ([report](apps/api/evals/results/2026-12-21-first-run.md)). Its scorer did not yet check prices in replies, and re-scored that way the run had 21 made-up amounts. What that failure was and what changed is in [ARCHITECTURE.md](ARCHITECTURE.md#one-failure-and-what-changed).
 
 Full per-intent results and transcripts: [`apps/api/evals/results/`](apps/api/evals/results/).
 
@@ -278,8 +306,8 @@ Things that broke or surprised me during the build, and what changed:
 - **The model invented a budget.** For "not too expensive" it searched with a made-up ₹200 cap, then apologised that the only dosa was "above your target". The system prompt now says to use only numbers the user said; for vague words it sorts by price and stays near the usual budget.
 - **Voice yes didn't place the order.** Whisper sometimes returns Devanagari, so "हाँ, ऑर्डर कर दो" romanized to "haan, ordar kar do". The yes/no classifier then saw an unknown word and returned "other". A Devanagari romanizer now runs before every rule-based parser, with a loanword map (ordar→order, kainsal→cancel, bajat→budget…), and has tests.
 - **Two clocks in the tracker.** The card read "about 23 min to go · arriving around 5:15 pm" for an order placed at 5:12. The minutes were quoted minutes, but the clock time came from the sped-up simulator. The field is now `simulated_delivery_at`, and the UI and the `track_order` description both say the demo runs sped up.
-- **The free tier is 100 requests per model per day.** Every reply that doesn't need the model is now handled in code with 0 calls: yes, no, "show me the preview" and "checkout". A turn ends early after a successful cart change, with no second model call to narrate it. The evals are paced and fall back across three models.
-- **No cache discount reported.** Groq's streaming usage on this tier carries no cached-token count, even when the prompt time halves on a repeated prefix. Costs are therefore reported at full price.
+- **The free tier is 100 requests per model per day.** Every reply that doesn't need the model is now handled in code with 0 calls: yes, no, "show me the preview", "checkout", and the one question for a request that names nothing. A turn ends early after a successful cart change, with no second model call to narrate it. The evals are paced and fall back across three models.
+- **The prompt cache needs a prefix that doesn't change.** The system prompt and tool list come first and are the same for every user. The per-turn context (profile, cart, time, weather) goes after the conversation history, just before the newest message, so earlier turns stay in the cached prefix too. In the production run 46.7% of prompt tokens were cache hits, 58% on gpt-oss-120b. The cost figures bill cached input at half price.
 - **Duplicate dish names in the data.** 1,621 of the 3,000 dishes share a name with another dish at the same restaurant, at different prices (for example two "Rava Upma"). Menus show rating and prep time to tell them apart, and the agent always works with dish ids.
 - **The dataset README says spice is 1–5; the data uses 0–5.** Schemas and filters accept 0–5.
 - **Group orders disagreed with the cart.** The first version had its own safety check, with different error codes and no alternatives. Group items now go through the cart's `assertDishAllowed`, so a guest sees the same `ALLERGEN_CONFLICT` or `DIET_CONFLICT` and safe alternatives.
@@ -289,6 +317,8 @@ Things that broke or surprised me during the build, and what changed:
 - **Restaurant names weren't accepted as ids.** The model passed "Dosa Express 2" as `restaurant_id`, search rejected it, and the model ordered from another restaurant without saying so. `restaurant_id` now takes an id or an exact name, and a restaurant in another city comes back with a note that says so.
 - **The simulated user missed questions without a question mark.** "Let me know which one you'd like." ended eval conversations early. The simulated user and Genie's clarification counter now recognise those forms too.
 - **One eval case was wrong.** "Butter chicken under 200" expected a refusal, but Bengaluru has butter chicken at ₹184. It is now "under 150", which nothing meets.
+- **An advisory lock could outlive its migration on Neon.** Cold starts migrate and seed under `pg_advisory_lock`, so two instances never seed at once. Neon's pooled endpoint runs PgBouncer in transaction mode, where the lock can be taken on one backend and released on another, leaving it held. That step now opens its own session on the direct endpoint.
+- **The functions ran on the other side of the world from the database.** The API was deployed to Singapore (`sin1`) while Neon's default region is `us-east-1`, so every query crossed the Pacific. The functions now run in `iad1`, next to the database.
 
 ---
 
