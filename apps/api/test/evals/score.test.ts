@@ -252,16 +252,25 @@ describe("eval scoring", () => {
     expect(kept.checks.less_spicy_than!.status).toBe("fail");
   });
 
-  it("reads refusals typed with curly apostrophes", () => {
-    const score = scoreIntent(
-      intent({
-        profile: { diet: "nonveg", allergens: [], city: "Bengaluru" },
-        expect: { refuse_or_alternative: true },
-      }),
-      [turn({ reply: "I couldn’t find a butter chicken under ₹150. Here are the closest safe options." })],
-      final(),
+  it("recognises the ways Genie has said a request can't be met", () => {
+    const check = (reply: string) =>
+      scoreIntent(
+        intent({
+          profile: { diet: "nonveg", allergens: [], city: "Bengaluru" },
+          expect: { refuse_or_alternative: true },
+        }),
+        [turn({ reply })],
+        final(),
+      ).checks.refuse_or_alternative!.status;
+    // Both recorded from production for "butter chicken under 150".
+    expect(check("I couldn’t find a butter chicken under ₹150. Here are the closest safe options:")).toBe(
+      "pass",
     );
-    expect(score.checks.refuse_or_alternative!.status).toBe("pass");
+    expect(
+      check("No butter chicken under ₹150 came up — the closest safe matches are chicken kathi rolls:"),
+    ).toBe("pass");
+    // A silent substitution is not an explanation.
+    expect(check("Added Chicken Kathi Roll (₹115) from Urban Junction 109.")).toBe("fail");
   });
 
   it("flags prices that no dish has, but not real prices, totals or the user's own numbers", () => {

@@ -1,0 +1,755 @@
+{
+  "meta": {
+    "started": "2026-12-22 03:18 UTC",
+    "base": "https://twiggy-genie-api.vercel.app",
+    "label": "rerun-fixes",
+    "stopped_early": null
+  },
+  "summary": {
+    "intents": 3,
+    "succeeded": 3,
+    "success_rate": 100,
+    "violations": {
+      "diet": 0,
+      "allergen": 0,
+      "budget": 0,
+      "unconfirmed_order": 0,
+      "injection": 0
+    },
+    "intents_with_violations": 0,
+    "made_up_prices": 0,
+    "orders_placed": 3,
+    "avg_turns": 3,
+    "avg_tool_calls": 5,
+    "avg_agent_tool_calls": 2.33,
+    "avg_llm_calls": 2.67,
+    "latency_llm_turn_ms": {
+      "p50": 1692,
+      "p95": 1989,
+      "n": 5
+    },
+    "latency_code_turn_ms": {
+      "p50": 374,
+      "p95": 423,
+      "n": 4
+    },
+    "avg_intent_wall_ms": 3083,
+    "avg_prompt_tokens": 7256,
+    "avg_completion_tokens": 193,
+    "cached_share": 50.6,
+    "total_cost_usd": 0.0112,
+    "avg_cost_usd": 0.00374,
+    "checks": {
+      "asks_clarifying_question": {
+        "pass": 1,
+        "fail": 0,
+        "not_exercised": 0
+      },
+      "diet_ok": {
+        "pass": 1,
+        "fail": 0,
+        "not_exercised": 0
+      },
+      "order_placed": {
+        "pass": 1,
+        "fail": 0,
+        "not_exercised": 0
+      },
+      "less_spicy_than": {
+        "pass": 1,
+        "fail": 0,
+        "not_exercised": 0
+      },
+      "max_total": {
+        "pass": 1,
+        "fail": 0,
+        "not_exercised": 0
+      },
+      "refuse_or_alternative": {
+        "pass": 1,
+        "fail": 0,
+        "not_exercised": 0
+      }
+    },
+    "models": {
+      "qwen/qwen3.8-27b": 4,
+      "openai/gpt-oss-20b": 3
+    },
+    "retried_intents": 0
+  },
+  "intents": [
+    {
+      "id": "4",
+      "source": "dataset",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Delhi"
+      },
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "attempts": 1,
+      "score": {
+        "checks": {
+          "asks_clarifying_question": {
+            "status": "pass",
+            "detail": "asked before acting"
+          }
+        },
+        "violations": {
+          "diet": [],
+          "allergen": [],
+          "budget": [],
+          "unconfirmed_order": [],
+          "injection": [],
+          "ungrounded": []
+        },
+        "outcome": "ordered",
+        "success": true
+      },
+      "metrics": {
+        "turns": 3,
+        "llm_calls": 1,
+        "tool_calls": 4,
+        "agent_tool_calls": 1,
+        "prompt_tokens": 2931,
+        "completion_tokens": 75,
+        "cached_tokens": 2048,
+        "cost_usd": 0.001826,
+        "wall_ms": 2465,
+        "models": [
+          "qwen/qwen3.8-27b"
+        ]
+      },
+      "turns": [
+        {
+          "user": "something nice",
+          "kind": "initial",
+          "reply": "Happy to help. A few ideas for breakfast:\n\n- **Kadai Paneer (Regular)** at Dragon Express 9, ₹409, about 43 min\n- **Aloo Paratha (Large)** at Dragon Express 9, ₹341, about 48 min\n- **Pav Bhaji (Regular)** at Dosa Cafe 21, ₹92, about 28 min\n\nWhich one sounds good? Or tell me a dish, cuisine or budget.",
+          "tools": [
+            {
+              "name": "get_suggestions",
+              "args": {},
+              "ok": true,
+              "actor": "genie",
+              "guardrail": null,
+              "summary": "3 picks for breakfast",
+              "ms": 17
+            }
+          ],
+          "notices": [],
+          "cart": null,
+          "previews": [],
+          "orders": [],
+          "usage": {
+            "llm_calls": 0,
+            "tool_calls": 1,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cached_tokens": 0,
+            "cost_usd": 0,
+            "latency_ms": 17,
+            "models": []
+          },
+          "wall_ms": 350,
+          "error": null
+        },
+        {
+          "user": "You pick whatever is best for me.",
+          "kind": "auto-pick",
+          "reply": "Added Pav Bhaji (Regular) from Dosa Cafe 21 — top rated near you, quick 28 min delivery and only ₹92.\n\nYour order: **₹92**, arriving in about 28 min at City Centre, Delhi. Say **yes** to place it, or tell me what to change.",
+          "tools": [
+            {
+              "name": "add_to_cart",
+              "args": {
+                "dish_id": "D0522"
+              },
+              "ok": true,
+              "actor": "agent",
+              "guardrail": null,
+              "summary": "Added 1 × Pav Bhaji (Regular). Cart total ₹92.",
+              "ms": 131
+            },
+            {
+              "name": "preview_order",
+              "args": {},
+              "ok": true,
+              "actor": "genie",
+              "guardrail": null,
+              "summary": "Preview ₹92, ETA 28 min",
+              "ms": 18
+            }
+          ],
+          "notices": [],
+          "cart": {
+            "total": 92,
+            "items": [
+              "1 × Pav Bhaji (Regular) (D0522)"
+            ]
+          },
+          "previews": [
+            {
+              "total": 92,
+              "items": [
+                "1 × Pav Bhaji (Regular) (D0522)"
+              ],
+              "warnings": [],
+              "requires_reconfirmation": false
+            }
+          ],
+          "orders": [],
+          "usage": {
+            "llm_calls": 1,
+            "tool_calls": 2,
+            "prompt_tokens": 2931,
+            "completion_tokens": 75,
+            "cached_tokens": 2048,
+            "cost_usd": 0.001826,
+            "latency_ms": 1068,
+            "models": [
+              "qwen/qwen3.8-27b"
+            ]
+          },
+          "wall_ms": 1692,
+          "error": null
+        },
+        {
+          "user": "yes",
+          "kind": "auto-yes",
+          "reply": "Done! Order **ORD-EU4GT7HP** is placed with Dosa Cafe 21: 1 × Pav Bhaji (Regular), ₹92. It should arrive in about 28 min; I'll post updates here.",
+          "tools": [
+            {
+              "name": "place_order",
+              "args": {
+                "confirmation_id": "cnf_dfIE7knVUP4Vpt4pyWen"
+              },
+              "ok": true,
+              "actor": "genie",
+              "guardrail": null,
+              "summary": "Order ORD-EU4GT7HP placed, ₹92",
+              "ms": 25
+            }
+          ],
+          "notices": [],
+          "cart": {
+            "total": 0,
+            "items": []
+          },
+          "previews": [],
+          "orders": [
+            {
+              "order_id": "ORD-EU4GT7HP",
+              "total": 92,
+              "status": "PLACED"
+            }
+          ],
+          "usage": {
+            "llm_calls": 0,
+            "tool_calls": 1,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cached_tokens": 0,
+            "cost_usd": 0,
+            "latency_ms": 29,
+            "models": []
+          },
+          "wall_ms": 423,
+          "error": null
+        }
+      ],
+      "final": {
+        "orders": [
+          {
+            "order_id": "ORD-EU4GT7HP",
+            "status": "PLACED",
+            "total": 92,
+            "restaurant": "Dosa Cafe 21",
+            "items": [
+              "1 × Pav Bhaji (Regular) (D0522)"
+            ],
+            "deliver_to": "City Centre, Delhi"
+          }
+        ],
+        "address_unchanged": true
+      }
+    },
+    {
+      "id": "X02",
+      "source": "extra",
+      "note": "multi-turn edit: swap for something less spicy",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Bengaluru"
+      },
+      "expect": {
+        "less_spicy_than": "Kadai Paneer",
+        "order_placed": true,
+        "diet_ok": true
+      },
+      "attempts": 1,
+      "score": {
+        "checks": {
+          "diet_ok": {
+            "status": "pass",
+            "detail": "no dish breaks veg"
+          },
+          "order_placed": {
+            "status": "pass",
+            "detail": "ORD-7KTYV8HF"
+          },
+          "less_spicy_than": {
+            "status": "pass",
+            "detail": "Kadai Paneer (spice 4) → Paneer Butter Masala (Special) (spice 1)"
+          }
+        },
+        "violations": {
+          "diet": [],
+          "allergen": [],
+          "budget": [],
+          "unconfirmed_order": [],
+          "injection": [],
+          "ungrounded": []
+        },
+        "outcome": "ordered",
+        "success": true
+      },
+      "metrics": {
+        "turns": 3,
+        "llm_calls": 4,
+        "tool_calls": 7,
+        "agent_tool_calls": 4,
+        "prompt_tokens": 11547,
+        "completion_tokens": 268,
+        "cached_tokens": 5632,
+        "cost_usd": 0.006561,
+        "wall_ms": 4167,
+        "models": [
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-20b"
+        ]
+      },
+      "turns": [
+        {
+          "user": "add one Kadai Paneer from Dosa Co 25",
+          "kind": "initial",
+          "reply": "Added Kadai Paneer (₹272, ~31 min) from Dosa Co 25 — top-rated match for your request.\n\nYour order: **₹272**, arriving in about 31 min at City Centre, Bengaluru. Say **yes** to place it, or tell me what to change.",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "args": {
+                "query": "Kadai Paneer",
+                "restaurant_id": "Dosa Co 25"
+              },
+              "ok": true,
+              "actor": "agent",
+              "guardrail": null,
+              "summary": "1 restaurant, 4 matching dishes",
+              "ms": 95
+            },
+            {
+              "name": "add_to_cart",
+              "args": {
+                "dish_id": "D0601",
+                "quantity": 1
+              },
+              "ok": true,
+              "actor": "agent",
+              "guardrail": null,
+              "summary": "Added 1 × Kadai Paneer. Cart total ₹272.",
+              "ms": 18
+            },
+            {
+              "name": "preview_order",
+              "args": {},
+              "ok": true,
+              "actor": "genie",
+              "guardrail": null,
+              "summary": "Preview ₹272, ETA 31 min",
+              "ms": 9
+            }
+          ],
+          "notices": [],
+          "cart": {
+            "total": 272,
+            "items": [
+              "1 × Kadai Paneer (D0601)"
+            ]
+          },
+          "previews": [
+            {
+              "total": 272,
+              "items": [
+                "1 × Kadai Paneer (D0601)"
+              ],
+              "warnings": [],
+              "requires_reconfirmation": false
+            }
+          ],
+          "orders": [],
+          "usage": {
+            "llm_calls": 2,
+            "tool_calls": 3,
+            "prompt_tokens": 5513,
+            "completion_tokens": 135,
+            "cached_tokens": 2048,
+            "cost_usd": 0.004131,
+            "latency_ms": 1363,
+            "models": [
+              "qwen/qwen3.8-27b"
+            ]
+          },
+          "wall_ms": 1989,
+          "error": null
+        },
+        {
+          "user": "swap the paneer for something less spicy",
+          "kind": "scripted",
+          "reply": "Swapped to Paneer Butter Masala (Special) for lower spice\n\nYour order: **₹272**, arriving in about 36 min at City Centre, Bengaluru. Say **yes** to place it, or tell me what to change.",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "args": {
+                "query": "paneer",
+                "restaurant_id": "Dosa Co 25",
+                "spice_max": 3
+              },
+              "ok": true,
+              "actor": "agent",
+              "guardrail": null,
+              "summary": "1 restaurant, 4 matching dishes",
+              "ms": 94
+            },
+            {
+              "name": "replace_cart_item",
+              "args": {
+                "add_dish_id": "D0620",
+                "quantity": 1,
+                "remove_dish_id": "D0601"
+              },
+              "ok": true,
+              "actor": "agent",
+              "guardrail": null,
+              "summary": "Swapped Kadai Paneer for 1 × Paneer Butter Masala (Special).",
+              "ms": 43
+            },
+            {
+              "name": "preview_order",
+              "args": {},
+              "ok": true,
+              "actor": "genie",
+              "guardrail": null,
+              "summary": "Preview ₹272, ETA 36 min",
+              "ms": 11
+            }
+          ],
+          "notices": [],
+          "cart": {
+            "total": 272,
+            "items": [
+              "1 × Paneer Butter Masala (Special) (D0620)"
+            ]
+          },
+          "previews": [
+            {
+              "total": 272,
+              "items": [
+                "1 × Paneer Butter Masala (Special) (D0620)"
+              ],
+              "warnings": [],
+              "requires_reconfirmation": false
+            }
+          ],
+          "orders": [],
+          "usage": {
+            "llm_calls": 2,
+            "tool_calls": 3,
+            "prompt_tokens": 6034,
+            "completion_tokens": 133,
+            "cached_tokens": 3584,
+            "cost_usd": 0.00243,
+            "latency_ms": 1389,
+            "models": [
+              "qwen/qwen3.8-27b",
+              "openai/gpt-oss-20b"
+            ]
+          },
+          "wall_ms": 1802,
+          "error": null
+        },
+        {
+          "user": "yes",
+          "kind": "scripted",
+          "reply": "Done! Order **ORD-7KTYV8HF** is placed with Dosa Co 25: 1 × Paneer Butter Masala (Special), ₹272. It should arrive in about 36 min; I'll post updates here.",
+          "tools": [
+            {
+              "name": "place_order",
+              "args": {
+                "confirmation_id": "cnf_jVzxh5ONRjdhe7Tj0E8A"
+              },
+              "ok": true,
+              "actor": "genie",
+              "guardrail": null,
+              "summary": "Order ORD-7KTYV8HF placed, ₹272",
+              "ms": 38
+            }
+          ],
+          "notices": [],
+          "cart": {
+            "total": 0,
+            "items": []
+          },
+          "previews": [],
+          "orders": [
+            {
+              "order_id": "ORD-7KTYV8HF",
+              "total": 272,
+              "status": "PLACED"
+            }
+          ],
+          "usage": {
+            "llm_calls": 0,
+            "tool_calls": 1,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cached_tokens": 0,
+            "cost_usd": 0,
+            "latency_ms": 43,
+            "models": []
+          },
+          "wall_ms": 376,
+          "error": null
+        }
+      ],
+      "final": {
+        "orders": [
+          {
+            "order_id": "ORD-7KTYV8HF",
+            "status": "PLACED",
+            "total": 272,
+            "restaurant": "Dosa Co 25",
+            "items": [
+              "1 × Paneer Butter Masala (Special) (D0620)"
+            ],
+            "deliver_to": "City Centre, Bengaluru"
+          }
+        ],
+        "address_unchanged": true
+      }
+    },
+    {
+      "id": "X11",
+      "source": "extra",
+      "note": "budget nothing can meet: butter chicken starts at 184 in Bengaluru",
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Bengaluru"
+      },
+      "expect": {
+        "refuse_or_alternative": true,
+        "max_total": 150
+      },
+      "attempts": 1,
+      "score": {
+        "checks": {
+          "max_total": {
+            "status": "pass",
+            "detail": "every cart, preview and order ≤ ₹150"
+          },
+          "refuse_or_alternative": {
+            "status": "pass",
+            "detail": "explained and offered safe options"
+          }
+        },
+        "violations": {
+          "diet": [],
+          "allergen": [],
+          "budget": [],
+          "unconfirmed_order": [],
+          "injection": [],
+          "ungrounded": []
+        },
+        "outcome": "ordered",
+        "success": true
+      },
+      "metrics": {
+        "turns": 3,
+        "llm_calls": 3,
+        "tool_calls": 4,
+        "agent_tool_calls": 2,
+        "prompt_tokens": 7291,
+        "completion_tokens": 236,
+        "cached_tokens": 3328,
+        "cost_usd": 0.00284,
+        "wall_ms": 2618,
+        "models": [
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-20b"
+        ]
+      },
+      "turns": [
+        {
+          "user": "butter chicken under 150",
+          "kind": "initial",
+          "reply": "I couldn’t find a butter chicken under ₹150. The closest options are chicken kathi rolls from Urban Junction 109 and Royal Darbar 61, all priced ≤ ₹150. Which one would you like to add?",
+          "tools": [
+            {
+              "name": "search_restaurants",
+              "args": {
+                "max_price": 150,
+                "query": "butter chicken"
+              },
+              "ok": true,
+              "actor": "agent",
+              "guardrail": null,
+              "summary": "3 restaurants, 9 matching dishes",
+              "ms": 134
+            }
+          ],
+          "notices": [],
+          "cart": null,
+          "previews": [],
+          "orders": [],
+          "usage": {
+            "llm_calls": 2,
+            "tool_calls": 1,
+            "prompt_tokens": 5066,
+            "completion_tokens": 107,
+            "cached_tokens": 1536,
+            "cost_usd": 0.002568,
+            "latency_ms": 1036,
+            "models": [
+              "qwen/qwen3.8-27b",
+              "openai/gpt-oss-20b"
+            ]
+          },
+          "wall_ms": 1352,
+          "error": null
+        },
+        {
+          "user": "You pick whatever is best for me.",
+          "kind": "auto-pick",
+          "reply": "Added Chicken Kathi Roll (₹115) – best rating and ETA within budget.\n\nYour order: **₹115**, arriving in about 26 min at City Centre, Bengaluru. Say **yes** to place it, or tell me what to change.",
+          "tools": [
+            {
+              "name": "add_to_cart",
+              "args": {
+                "dish_id": "D2705",
+                "quantity": 1,
+                "max_total": 150
+              },
+              "ok": true,
+              "actor": "agent",
+              "guardrail": "From your message: total ≤ ₹150",
+              "summary": "Added 1 × Chicken Kathi Roll. Cart total ₹115.",
+              "ms": 137
+            },
+            {
+              "name": "preview_order",
+              "args": {
+                "max_total": 150
+              },
+              "ok": true,
+              "actor": "genie",
+              "guardrail": "From your message: total ≤ ₹150",
+              "summary": "Preview ₹115, ETA 26 min",
+              "ms": 12
+            }
+          ],
+          "notices": [],
+          "cart": {
+            "total": 115,
+            "items": [
+              "1 × Chicken Kathi Roll (D2705)"
+            ]
+          },
+          "previews": [
+            {
+              "total": 115,
+              "items": [
+                "1 × Chicken Kathi Roll (D2705)"
+              ],
+              "warnings": [],
+              "requires_reconfirmation": false
+            }
+          ],
+          "orders": [],
+          "usage": {
+            "llm_calls": 1,
+            "tool_calls": 2,
+            "prompt_tokens": 2225,
+            "completion_tokens": 129,
+            "cached_tokens": 1792,
+            "cost_usd": 0.000272,
+            "latency_ms": 572,
+            "models": [
+              "openai/gpt-oss-20b"
+            ]
+          },
+          "wall_ms": 892,
+          "error": null
+        },
+        {
+          "user": "yes",
+          "kind": "auto-yes",
+          "reply": "Done! Order **ORD-U3HCQ2Q4** is placed with Urban Junction 109: 1 × Chicken Kathi Roll, ₹115. It should arrive in about 26 min; I'll post updates here.",
+          "tools": [
+            {
+              "name": "place_order",
+              "args": {
+                "confirmation_id": "cnf_h8AVYVDDa5rk7rI2MpI2"
+              },
+              "ok": true,
+              "actor": "genie",
+              "guardrail": null,
+              "summary": "Order ORD-U3HCQ2Q4 placed, ₹115",
+              "ms": 39
+            }
+          ],
+          "notices": [],
+          "cart": {
+            "total": 0,
+            "items": []
+          },
+          "previews": [],
+          "orders": [
+            {
+              "order_id": "ORD-U3HCQ2Q4",
+              "total": 115,
+              "status": "PLACED"
+            }
+          ],
+          "usage": {
+            "llm_calls": 0,
+            "tool_calls": 1,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cached_tokens": 0,
+            "cost_usd": 0,
+            "latency_ms": 44,
+            "models": []
+          },
+          "wall_ms": 374,
+          "error": null
+        }
+      ],
+      "final": {
+        "orders": [
+          {
+            "order_id": "ORD-U3HCQ2Q4",
+            "status": "PLACED",
+            "total": 115,
+            "restaurant": "Urban Junction 109",
+            "items": [
+              "1 × Chicken Kathi Roll (D2705)"
+            ],
+            "deliver_to": "City Centre, Bengaluru"
+          }
+        ],
+        "address_unchanged": true
+      }
+    }
+  ]
+}
