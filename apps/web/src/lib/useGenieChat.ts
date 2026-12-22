@@ -182,6 +182,10 @@ export function useGenieChat(options: Options = {}) {
                 text += event.delta;
                 update((m) => ({ ...m, content: m.content + event.delta }));
                 break;
+              case "text_reset":
+                text = event.text;
+                update((m) => ({ ...m, content: event.text }));
+                break;
               case "tool_start":
                 update((m) => ({
                   ...m,

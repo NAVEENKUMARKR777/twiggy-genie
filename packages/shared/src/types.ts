@@ -203,6 +203,8 @@ export interface ChatUsage {
 export type ChatEvent =
   | { type: "meta"; conversation_id: string; message_id: string }
   | { type: "text"; delta: string }
+  /** Replaces the reply streamed so far with `text`: a draft that quoted a price no dish has was withdrawn. */
+  | { type: "text_reset"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown; actor: "agent" | "genie" }
   | { type: "tool_end"; entry: ToolTraceEntry }
   | { type: "notice"; level: "info" | "warning"; code: string; message: string }

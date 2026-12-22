@@ -9,18 +9,20 @@ import type {
   StoredChatMessage,
   ToolTraceEntry,
 } from "@twiggy/shared";
+import { HIGH_VALUE_THRESHOLD } from "@twiggy/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { AppContext } from "../context";
 import { conversations, messages } from "../db/schema";
 import { classifyReply, wantsPreview } from "../domain/confirm";
 import { extractConstraints, mergeStated, type StatedConstraints } from "../domain/constraints";
 import { stricterDiet } from "../domain/diet";
+import { numbersIn, pairSums, unverifiedAmounts } from "../domain/grounding";
 import { normalizeDiet } from "../domain/normalize";
 import { truncate } from "../domain/text";
 import { romanizeHindi } from "../domain/translit";
 import { notFound } from "../lib/errors";
 import { buildCartView } from "../services/cart";
-import { normalizeDishId } from "../services/catalog";
+import { type Catalog, loadCatalog, normalizeDishId } from "../services/catalog";
 import { preferenceSummary } from "../services/memory";
 import { getOrder } from "../services/orders";
 import type { UserContext } from "../services/users";
@@ -54,6 +56,31 @@ type Card = StoredChatMessage["cards"][number];
 type Actor = "agent" | "genie";
 
 const MAX_LLM_STEPS = 6;
+/** Tools whose results carry real dishes and prices: after one of them, replies stream live. */
+const LOOKUP_TOOLS = new Set([
+  "search_restaurants",
+  "get_menu",
+  "get_suggestions",
+  "get_order_history",
+  "view_cart",
+  "view_group_order",
+  "add_to_cart",
+  "update_cart_item",
+  "replace_cart_item",
+]);
+/** A reply that asks the user something, including "let me know which one you'd like". */
+const ASKS_USER =
+  /\?\s*$|\b(?:let me know|tell me)\b[^.!]*\b(?:which|what|if|whether)\b|\bwhich (?:one|would you)\b/i;
+const PRICE_SETS = new WeakMap<Catalog, Set<number>>();
+
+function menuPrices(catalog: Catalog): Set<number> {
+  let prices = PRICE_SETS.get(catalog);
+  if (!prices) {
+    prices = new Set([...catalog.dishById.values()].map((d) => d.price));
+    PRICE_SETS.set(catalog, prices);
+  }
+  return prices;
+}
 const MAX_TOOL_CALLS = 10;
 const HISTORY_MESSAGES = 12;
 /** Earlier tool calls are replayed for this many recent assistant messages; older ones keep text only. */
@@ -211,6 +238,13 @@ class GenieTurn {
   paragraph(text: string) {
     this.breakBeforeNext = true;
     this.say(text);
+  }
+
+  /** Takes back what was said after the first `length` characters, e.g. a draft with a made-up price. */
+  retract(length: number) {
+    if (this.text.length <= length) return;
+    this.text = this.text.slice(0, length);
+    this.emit({ type: "text_reset", text: this.text });
   }
 
   notice(level: "info" | "warning", code: string, message: string) {
@@ -431,6 +465,22 @@ class GenieTurn {
     ]);
     const tools = toLlmTools(listed);
     this.allowed = new Set(tools.map((t) => t.function.name));
+    const prices = menuPrices(await loadCatalog(ctx.db));
+    const cheapest = Math.min(...prices);
+    // Amounts a reply may mention besides menu prices: totals, limits, the user's numbers, and
+    // (added below) every number the tools return this turn.
+    const known = [
+      cart.total,
+      ...cart.items.flatMap((i) => [i.unit_price, i.line_total]),
+      lastOrder?.total ?? 0,
+      user.profile.defaultBudget ?? 0,
+      state.stated.max_total ?? 0,
+      HIGH_VALUE_THRESHOLD,
+      ...numbersIn(message),
+      ...history.flatMap((m) =>
+        m.role === "user" && typeof m.content === "string" ? numbersIn(m.content) : [],
+      ),
+    ];
     const llmMessages: LlmMessage[] = [
       { role: "system", content: SYSTEM_PROMPT },
       ...history,
@@ -450,19 +500,54 @@ class GenieTurn {
     let cartChanged = false;
     let preview: OrderPreview | null = null;
     const seen = new Set<string>();
+    let lookedUp = false;
+    let rechecked = false;
+    // Menu prices the tools returned this turn: a reply may add two of them up.
+    const resultPrices = new Set<number>();
 
     for (let step = 0; step < MAX_LLM_STEPS; step++) {
       const lastStep = step === MAX_LLM_STEPS - 1 || toolCalls >= MAX_TOOL_CALLS;
       this.breakBeforeNext = this.text.trim().length > 0;
+      const stepStart = this.text.length;
+      // Every final reply's ₹ amounts are checked. Until something is looked up this turn the reply
+      // is held back, since prices then are likely made up; after a lookup it streams live and is
+      // withdrawn if it quotes a price no dish has. Either way the model gets one nudge to fix it.
+      const live = lookedUp;
+      let draft = "";
       const res = await ctx.llm.complete({
         messages: llmMessages,
         tools,
         toolChoice: lastStep ? "none" : "auto",
         signal,
-        onText: (delta) => this.say(delta),
+        onText: (delta) => {
+          draft += delta;
+          if (live) this.say(delta);
+        },
       });
       this.account(res);
-      if (!res.toolCalls.length) break;
+      if (!res.toolCalls.length) {
+        const invented = live
+          ? unverifiedAmounts(draft, prices, [...known, ...pairSums(resultPrices)], cheapest)
+          : unverifiedAmounts(draft, prices, known);
+        if (invented.length && !rechecked && !lastStep) {
+          rechecked = true;
+          ctx.log.info({ invented, live }, "reply quoted prices no dish has; asking the model again");
+          this.retract(stepStart);
+          const amounts = invented.map((n) => `₹${n}`).join(", ");
+          llmMessages.push({ role: "assistant", content: draft });
+          llmMessages.push({
+            role: "system",
+            content: live
+              ? `Not sent: that reply quoted ${amounts}, which no dish in the tool results costs. Quote only prices and totals the tools returned (call get_menu or search_restaurants again if you need one), then answer again.`
+              : `Not sent: that reply mentioned ${amounts}, but nothing was looked up in this turn. Never invent dishes or prices: call search_restaurants (or get_menu) now and answer only from its results.`,
+          });
+          continue;
+        }
+        if (!live) this.say(invented.length ? templates.unverified(state.lang) : draft);
+        else if (invented.length) ctx.log.warn({ invented }, "reply kept a price no dish has");
+        break;
+      }
+      if (!live) this.say(draft);
 
       llmMessages.push({ role: "assistant", content: res.content || null, tool_calls: res.toolCalls });
       const notes: string[] = [];
@@ -487,12 +572,16 @@ class GenieTurn {
           seen.add(key);
           toolCalls++;
           outcome = await this.tool(name, args, "agent", call.id);
+          if (outcome.ok && LOOKUP_TOOLS.has(name)) lookedUp = true;
         }
-        llmMessages.push({
-          role: "tool",
-          tool_call_id: call.id,
-          content: JSON.stringify(compactForModel(name, outcome.ok, outcome.data)),
-        });
+        const content = JSON.stringify(compactForModel(name, outcome.ok, outcome.data));
+        llmMessages.push({ role: "tool", tool_call_id: call.id, content });
+        if (outcome.ok) {
+          for (const n of numbersIn(content)) {
+            known.push(n);
+            if (prices.has(n)) resultPrices.add(n);
+          }
+        }
 
         seq++;
         if (CART_MUTATIONS.has(name)) {
@@ -545,7 +634,7 @@ class GenieTurn {
     if (!this.text.trim()) this.paragraph(templates.stuck(state.lang));
 
     if (cartChanged) state.clarifications = 0;
-    else if (!preview && /\?\s*$/.test(this.text.trim())) state.clarifications += 1;
+    else if (!preview && ASKS_USER.test(this.text.trim())) state.clarifications += 1;
   }
 }
 

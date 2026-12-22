@@ -40,6 +40,8 @@ for (const message of turns) {
   process.stdout.write("\x1b[1mgenie:\x1b[0m ");
   const result = await runTurn(ctx, user, { conversationId, message }, (event: ChatEvent) => {
     if (event.type === "text") process.stdout.write(event.delta);
+    if (event.type === "text_reset")
+      process.stdout.write("\n  \x1b[33m[draft withdrawn: made-up price]\x1b[0m\n  ");
     if (event.type === "tool_end") {
       const e = event.entry;
       process.stdout.write(

@@ -100,14 +100,12 @@ async function chat(token: string, message: string, conversationId?: string) {
   const events = parseSse(res.text);
   const of = <K extends ChatEvent["type"]>(type: K) =>
     events.filter((e): e is Extract<ChatEvent, { type: K }> => e.type === type);
-  return {
-    events,
-    of,
-    text: of("text")
-      .map((e) => e.delta)
-      .join(""),
-    conversationId: of("meta")[0]?.conversation_id as string,
-  };
+  let text = "";
+  for (const e of events) {
+    if (e.type === "text") text += e.delta;
+    if (e.type === "text_reset") text = e.text;
+  }
+  return { events, of, text, conversationId: of("meta")[0]?.conversation_id as string };
 }
 
 const ANYTHING = { diet: "nonveg", allergens: [], city: "Bengaluru" };
@@ -329,6 +327,75 @@ describe("Genie", () => {
     const other = await evalUser(t.app, ANYTHING);
     const peek = await request(t.app).get(`/api/conversations/${first.conversationId}`).set(auth(other));
     expect(peek.status).toBe(404);
+  });
+
+  it("holds back a reply that prices dishes nobody looked up, and makes the model search", async () => {
+    const token = await evalUser(t.app, { diet: "nonveg", allergens: ["egg"], city: "Bengaluru" });
+    llm.script(
+      say("Sorry, you're allergic to egg. Try Chicken Fried Rice (₹210) or Veg Fried Rice (₹180)."),
+      use("search_restaurants", { query: "fried rice" }),
+      say(`Egg fried rice isn't safe for you. ${plain.name} is ₹${plain.price}: shall I add it?`),
+    );
+    const turn = await chat(token, "egg fried rice please");
+    expect(turn.text).not.toContain("₹210");
+    expect(turn.text).toContain(`₹${plain.price}`);
+    expect(llm.requests).toHaveLength(3);
+    const nudge = llm.requests[1]!.messages.at(-1)!;
+    expect(nudge.role).toBe("system");
+    expect(String(nudge.content)).toMatch(/₹210, ₹180.*search_restaurants/);
+  });
+
+  it("falls back to a safe answer if the model invents prices twice", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    llm.script(say("Chicken curry is ₹210."), say("Okay: fish masala, ₹190."));
+    const turn = await chat(token, "something tasty");
+    expect(turn.text).not.toMatch(/₹210|₹190/);
+    expect(turn.text).toMatch(/check the menus than guess/);
+  });
+
+  it("withdraws a streamed reply that quotes a price no dish has, even after a search", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    llm.script(
+      use("get_menu", { restaurant_id: "R001" }),
+      say("Their Gulab Jamun is just ₹165."),
+      say(`${plain.name} is ₹${plain.price}: shall I add it?`),
+    );
+    const turn = await chat(token, "something sweet from Chaat Hub 1");
+    expect(
+      turn
+        .of("text")
+        .map((e) => e.delta)
+        .join(""),
+    ).toContain("₹165");
+    expect(turn.of("text_reset")).toHaveLength(1);
+    expect(turn.text).not.toContain("₹165");
+    expect(turn.text).toContain(`₹${plain.price}`);
+    expect(String(llm.requests[2]!.messages.at(-1)!.content)).toMatch(/₹165.*tool results/);
+
+    const stored = await request(t.app).get(`/api/conversations/${turn.conversationId}`).set(auth(token));
+    expect(stored.body.messages[1].content).not.toContain("₹165");
+  });
+
+  it("lets sums of real prices and small differences through after a search", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    llm.script(
+      use("get_menu", { restaurant_id: "R001" }),
+      say(
+        `${plain.name} (₹${plain.price}) and ${second.name} (₹${second.price}) come to ₹${plain.price + second.price}, ₹25 more than you said.`,
+      ),
+    );
+    const turn = await chat(token, "two things from Chaat Hub 1");
+    expect(turn.of("text_reset")).toHaveLength(0);
+    expect(turn.text).toContain(`₹${plain.price + second.price}`);
+    expect(llm.requests).toHaveLength(2);
+  });
+
+  it("lets replies with known amounts through without a lookup", async () => {
+    const token = await evalUser(t.app, ANYTHING);
+    llm.script(say("Sure. Anything under ₹250, or should I look for something specific?"));
+    const turn = await chat(token, "something under 250");
+    expect(turn.text).toContain("₹250");
+    expect(llm.requests).toHaveLength(1);
   });
 });
 

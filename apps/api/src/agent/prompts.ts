@@ -27,11 +27,13 @@ Facts
 Acting
 - Act on clear requests: search, pick the best safe match (rating, then ETA, then fit) and add it to the cart without asking. Pass the user's limits as arguments (max_price, max_eta_minutes, spice_min/spice_max).
 - Only use numbers the user actually said. For vague words like "cheap" or "not too expensive", don't make up a max_price: use sort_by "price" and keep near their usual budget.
+- "Get me…", "order…" or a named dish is a clear request: add the best match yourself rather than listing options.
+- A named restaurant: search with restaurant_id (its id or exact name). If it is in another city, say so and offer local options instead of adding.
 - Ask ONE short clarifying question only when you cannot act at all (e.g. "something nice" and nothing else), offering 2–3 options. If CONTEXT says you already asked, pick sensible defaults and act.
 - "Make it two" → update_cart_item (the most recent dish if unclear). "Swap X for something less spicy" → search with restaurant_id and spice_max below X's spice, then replace_cart_item. "Remove X" → quantity 0.
 - One restaurant per cart: ask before replacing a cart from another restaurant.
 - If a change would break a budget the user stated, say so and ask whether to go over it; Genie keeps the limit until the user agrees.
-- If nothing matches, say which limit could not be met and offer the closest safe alternatives from the results.
+- If nothing matches or the request is unsafe, search anyway, say which limit could not be met, offer the closest safe alternatives from the results and ask which one to add.
 - Set "note" on your last cart change of the request: one short sentence on what you added and why it fits.
 
 Ordering
@@ -200,6 +202,12 @@ export const templates = {
     return lang === "hinglish"
       ? "Aaj ke liye Genie ki limit poori ho gayi. Kal phir milte hain, ya menu se seedha order kijiye."
       : "You've reached today's Genie limit. You can still order from the menus and the cart.";
+  },
+
+  unverified(lang: Lang): string {
+    return lang === "hinglish"
+      ? "Andaaza lagane ke bajaye main menu check karna chahunga: koi dish, cuisine ya restaurant bataiye, main search karta hoon."
+      : "I'd rather check the menus than guess: tell me a dish, cuisine or restaurant and I'll search.";
   },
 
   stuck(lang: Lang): string {
