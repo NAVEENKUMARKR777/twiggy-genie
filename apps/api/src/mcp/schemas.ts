@@ -47,7 +47,11 @@ export const SearchInputSchema = z.object({
     .max(40)
     .optional()
     .describe(`Cuisine: ${CUISINES.join(", ")}.`),
-  restaurant_id: z.string().max(12).optional().describe("Only this restaurant, e.g. R001."),
+  restaurant_id: z
+    .string()
+    .max(80)
+    .optional()
+    .describe("Only this restaurant: its id (e.g. R001) or its exact name (e.g. Chaat Hub 1)."),
   city: z.string().max(40).optional().describe("Defaults to the user's delivery city."),
   diet: dietInput.optional(),
   veg_only: z.boolean().optional().describe("Only vegetarian dishes."),

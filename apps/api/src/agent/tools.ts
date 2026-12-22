@@ -35,7 +35,7 @@ const GENIE_TOOLS: Record<string, LlmToolDef["function"]> = {
           description: "Dish, cuisine, style or restaurant name, e.g. 'paneer biryani', 'spicy'.",
         },
         cuisine: { type: "string", enum: [...CUISINES] },
-        restaurant_id: { type: "string", description: "Only this restaurant, e.g. R001." },
+        restaurant_id: { type: "string", description: "Only this restaurant: id (R001) or exact name." },
         veg_only: { type: "boolean" },
         max_price: { type: "number", description: "Max price per dish in ₹." },
         max_eta_minutes: { type: "integer", description: "Latest acceptable delivery time." },
@@ -52,7 +52,7 @@ const GENIE_TOOLS: Record<string, LlmToolDef["function"]> = {
     description: "One restaurant's menu: the dishes safe for the user, with prices, spice and ETA.",
     parameters: {
       type: "object",
-      properties: { restaurant_id: { type: "string", description: "e.g. R001" } },
+      properties: { restaurant_id: { type: "string", description: "Id (R001) or exact name." } },
       required: ["restaurant_id"],
     },
   },

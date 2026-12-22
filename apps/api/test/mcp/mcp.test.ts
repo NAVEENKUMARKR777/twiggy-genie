@@ -147,6 +147,40 @@ describe("MCP guardrails", () => {
     await client.close();
   });
 
+  it("finds restaurants by name even when the name sounds like another cuisine", async () => {
+    const client = await connect(await evalUser(t.app, { diet: "veg", allergens: ["peanut"], city: "Pune" }));
+    const restaurantsOf = (r: CallResult) =>
+      data(r).results.map((x: { restaurant_id: string }) => x.restaurant_id);
+
+    // "Chaat Point 23" serves desserts: "chaat" in its name must not turn on a Street Food filter.
+    const named = await call(client, "search_restaurants", { query: "Chaat Point 23 dessert" });
+    expect(restaurantsOf(named)).toEqual(["R023"]);
+    const dishes = data(named).results[0].matching_dishes as Array<{ name: string; allergens: string[] }>;
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.every((d) => !d.allergens.includes("peanut"))).toBe(true);
+
+    // A cuisine the caller passes does not hide the restaurant they named; a note explains it.
+    const chaatHub = await call(client, "search_restaurants", {
+      query: "Chaat Hub 1",
+      cuisine: "Street Food",
+    });
+    expect(restaurantsOf(chaatHub)).toEqual(["R001"]);
+    expect(data(chaatHub).notes.join(" ")).toMatch(/serves South Indian, not Street Food/);
+
+    // restaurant_id takes an exact name too.
+    const byName = await call(client, "search_restaurants", {
+      restaurant_id: "Dosa Express 2",
+      query: "masala dosa",
+    });
+    expect(byName.isError).toBeFalsy();
+    expect(restaurantsOf(byName)).toEqual(["R002"]);
+    expect(data(byName).notes.join(" ")).toMatch(/Dosa Express 2 is in Mumbai/);
+
+    const unknown = await call(client, "search_restaurants", { restaurant_id: "Spice House 7" });
+    expect(data(unknown).did_you_mean.length).toBeGreaterThan(0);
+    await client.close();
+  });
+
   it("refuses closed restaurants and strips injected instructions", async () => {
     const client = await connect(await evalUser(t.app, ANYTHING));
     const closed = findDish((_d, r) => r.id === "R013");

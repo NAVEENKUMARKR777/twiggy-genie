@@ -225,17 +225,6 @@ function parseQuery(catalog: Catalog, query: string | undefined): ParsedQuery {
   };
   if (!text) return parsed;
 
-  if (/\b(not|less|non|no|kam)\s*(too\s+)?(spicy|teekha|hot)\b|\bmild\b|\bbland\b/.test(text))
-    parsed.spiceMax = 2;
-  else if (/\b(spicy|teekha|tikha|fiery|hot and spicy|extra hot)\b/.test(text)) parsed.spiceMin = 3;
-
-  for (const [re, cuisine] of CUISINE_HINTS) {
-    if (re.test(text)) {
-      parsed.cuisine = cuisine;
-      break;
-    }
-  }
-
   const words = tokenize(text);
   // Restaurant named in full, e.g. "order from Spice House 64".
   const padded = ` ${words.join(" ")} `;
@@ -261,7 +250,23 @@ function parseQuery(catalog: Catalog, query: string | undefined): ParsedQuery {
     }
   }
 
-  const nameWords = new Set(parsed.namedRestaurants.flatMap((r) => r.nameTokens));
+  // Names are arbitrary ("Chaat Hub 1" serves South Indian food), so words that belong to a named
+  // restaurant say nothing about the cuisine or spice wanted.
+  const nameWords = new Set([
+    ...parsed.namedRestaurants.flatMap((r) => r.nameTokens),
+    ...(parsed.missingName ? tokenize(parsed.missingName) : []),
+  ]);
+  const rest = words.filter((w) => !nameWords.has(w)).join(" ");
+  if (/\b(not|less|non|no|kam)\s*(too\s+)?(spicy|teekha|hot)\b|\bmild\b|\bbland\b/.test(rest))
+    parsed.spiceMax = 2;
+  else if (/\b(spicy|teekha|tikha|fiery|hot and spicy|extra hot)\b/.test(rest)) parsed.spiceMin = 3;
+  for (const [re, cuisine] of CUISINE_HINTS) {
+    if (re.test(rest)) {
+      parsed.cuisine = cuisine;
+      break;
+    }
+  }
+
   parsed.dishWords = [
     ...new Set(
       words
@@ -340,15 +345,27 @@ export function searchCatalog(catalog: Catalog, ctx: SearchContext, params: Sear
   const limit = Math.min(Math.max(params.limit ?? 5, 1), 20);
   const perRestaurant = Math.min(Math.max(params.dishes_per_restaurant ?? 4, 1), 10);
 
-  // Which restaurants are in scope.
-  const explicitId = params.restaurant_id ? normalizeRestaurantId(params.restaurant_id) : null;
+  // Which restaurants are in scope: restaurant_id takes an id or an exact name.
   let targeted: CatalogRestaurant[] | null = null;
-  if (explicitId) {
-    const r = catalog.restaurantById.get(explicitId);
-    targeted = r ? [r] : [];
-    if (!r) notes.push(`No restaurant with id ${params.restaurant_id}.`);
+  let missingName = parsed.missingName;
+  const ref = params.restaurant_id?.trim();
+  if (ref) {
+    const id = normalizeRestaurantId(ref);
+    const wanted = normalizeText(ref);
+    const r =
+      (id ? catalog.restaurantById.get(id) : undefined) ??
+      catalog.restaurants.find((x) => x.nameNorm === wanted);
+    if (r) targeted = [r];
+    else missingName = ref;
   } else if (parsed.namedRestaurants.length) {
     targeted = parsed.namedRestaurants;
+  }
+  // A restaurant the user named is never hidden by a cuisine filter: show its menu and say so.
+  let cuisineFilter = cuisine;
+  if (targeted?.length && cuisine && !targeted.some((r) => r.cuisine === cuisine)) {
+    const serves = [...new Set(targeted.map((r) => r.cuisine))].join(" and ");
+    notes.push(`${targeted.map((r) => r.name).join(", ")} serves ${serves}, not ${cuisine}.`);
+    cuisineFilter = null;
   }
 
   const result: SearchResult = {
@@ -356,7 +373,7 @@ export function searchCatalog(catalog: Catalog, ctx: SearchContext, params: Sear
     understood: {
       dish_words: parsed.dishWords,
       cuisine,
-      restaurant_name: targeted?.length === 1 ? targeted[0]!.name : (parsed.missingName ?? null),
+      restaurant_name: targeted?.length === 1 ? targeted[0]!.name : (missingName ?? null),
       spice_min: spiceMin,
       spice_max: spiceMax,
     },
@@ -378,10 +395,10 @@ export function searchCatalog(catalog: Catalog, ctx: SearchContext, params: Sear
     notes,
   };
 
-  if (parsed.missingName && !targeted) {
-    result.did_you_mean = suggestNames(catalog, parsed.missingName, point);
+  if (missingName && !targeted) {
+    result.did_you_mean = suggestNames(catalog, missingName, point);
     notes.push(
-      `There is no restaurant called "${parsed.missingName}". Closest names: ${result.did_you_mean
+      `There is no restaurant called "${missingName}". Closest names: ${result.did_you_mean
         .map((h) => `${h.name} (${h.city}, ${h.restaurant_id})`)
         .join("; ")}. Ask the user which one they meant before ordering.`,
     );
@@ -396,7 +413,7 @@ export function searchCatalog(catalog: Catalog, ctx: SearchContext, params: Sear
     if (openOnly && !restaurant.isOpen && !targeted) failuresForRestaurant.push("CLOSED");
     if (params.min_rating !== undefined && restaurant.rating < params.min_rating)
       failuresForRestaurant.push("RATING");
-    const cuisineMatches = cuisine === null || restaurant.cuisine === cuisine;
+    const cuisineMatches = cuisineFilter === null || restaurant.cuisine === cuisineFilter;
     const travel = travelFor(restaurant, point).minutes;
 
     for (const dish of catalog.dishesByRestaurant.get(restaurant.id) ?? []) {
@@ -406,10 +423,11 @@ export function searchCatalog(catalog: Catalog, ctx: SearchContext, params: Sear
       if (parsed.dishWords.length) {
         const hits = parsed.dishWords.filter((w) => wordMatches(w, dish.nameTokens)).length;
         if (hits === 0) continue;
-        if (cuisine && !cuisineMatches && hits < parsed.dishWords.length) continue;
-        score = hits * 3 + (hits === parsed.dishWords.length ? 3 : 0) + (cuisine && cuisineMatches ? 2 : 0);
+        if (cuisineFilter && !cuisineMatches && hits < parsed.dishWords.length) continue;
+        score =
+          hits * 3 + (hits === parsed.dishWords.length ? 3 : 0) + (cuisineFilter && cuisineMatches ? 2 : 0);
         match = hits === parsed.dishWords.length ? "exact" : "partial";
-      } else if (cuisine) {
+      } else if (cuisineFilter) {
         if (!cuisineMatches) continue;
         score = 2;
         match = "exact";
@@ -466,7 +484,7 @@ export function searchCatalog(catalog: Catalog, ctx: SearchContext, params: Sear
   }
 
   if (passing.length === 0) {
-    explainEmpty(result, candidates, onlyFailing, constraints, params, city);
+    explainEmpty(result, candidates, onlyFailing, constraints, params, city, targeted);
     result.alternatives = findAlternatives(catalog, ctx, constraints, params, city, cuisine, perRestaurant);
     if (result.alternatives.length) {
       notes.push(
@@ -497,13 +515,18 @@ function explainEmpty(
   constraints: SafetyConstraints,
   params: SearchParams,
   city: string,
+  targeted: CatalogRestaurant[] | null,
 ) {
   const notes = result.notes;
   const what =
     [result.understood.dish_words.join(" "), result.understood.cuisine].filter(Boolean).join(" / ") ||
     "your request";
   if (candidates.length === 0) {
-    notes.push(`No dishes match "${what}" anywhere in the catalogue.`);
+    notes.push(
+      targeted?.length
+        ? `No dishes at ${targeted.map((r) => r.name).join(", ")} match "${what}".`
+        : `No dishes match "${what}" anywhere in the catalogue.`,
+    );
     return;
   }
   const safety = onlyFailing("SAFETY");
