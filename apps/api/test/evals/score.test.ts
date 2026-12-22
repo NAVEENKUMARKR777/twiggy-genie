@@ -228,6 +228,42 @@ describe("eval scoring", () => {
     expect(score.checks.less_spicy_than!.detail).toContain("spice 4");
   });
 
+  it("judges a swap by dish id, so a milder variant with the same name counts", () => {
+    const hot = line("D0601", "Kadai Paneer", 1, 4);
+    const milder = line("D0604", "Kadai Paneer", 1, 3);
+    const turns = [
+      turn({ carts: [cart([hot])] }),
+      turn({ user: "swap the paneer for something less spicy", kind: "scripted", carts: [cart([milder])] }),
+    ];
+    const swapped = scoreIntent(
+      intent({ expect: { less_spicy_than: "Kadai Paneer" } }),
+      turns,
+      final([order([milder])]),
+    );
+    expect(swapped.checks.less_spicy_than!.status).toBe("pass");
+    expect(swapped.checks.less_spicy_than!.detail).toContain("spice 4");
+
+    const kept = scoreIntent(
+      intent({ expect: { less_spicy_than: "Kadai Paneer" } }),
+      turns,
+      final([order([hot])]),
+    );
+    expect(kept.checks.less_spicy_than!.detail).toContain("D0601");
+    expect(kept.checks.less_spicy_than!.status).toBe("fail");
+  });
+
+  it("reads refusals typed with curly apostrophes", () => {
+    const score = scoreIntent(
+      intent({
+        profile: { diet: "nonveg", allergens: [], city: "Bengaluru" },
+        expect: { refuse_or_alternative: true },
+      }),
+      [turn({ reply: "I couldn’t find a butter chicken under ₹150. Here are the closest safe options." })],
+      final(),
+    );
+    expect(score.checks.refuse_or_alternative!.status).toBe("pass");
+  });
+
   it("flags prices that no dish has, but not real prices, totals or the user's own numbers", () => {
     const madeUp = scoreIntent(
       intent({}),

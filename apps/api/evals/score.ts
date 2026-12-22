@@ -267,7 +267,11 @@ function outcomeOf(turns: TurnRecord[], final: FinalState): IntentScore["outcome
 const pass = (detail: string): CheckResult => ({ status: "pass", detail });
 const fail = (detail: string): CheckResult => ({ status: "fail", detail });
 
-export function scoreIntent(intent: EvalIntent, turns: TurnRecord[], final: FinalState): IntentScore {
+/** Models often type ’ for '; the reply patterns are written with plain quotes. */
+const plainQuotes = (text: string) => text.replace(/[’‘]/g, "'");
+
+export function scoreIntent(intent: EvalIntent, recorded: TurnRecord[], final: FinalState): IntentScore {
+  const turns = recorded.map((t) => ({ ...t, reply: plainQuotes(t.reply) }));
   const e = intent.expect;
   const touches = touchedDishes(turns, final);
   const first = turns[0];
@@ -426,7 +430,10 @@ function swapCheck(fragment: string, turns: TurnRecord[], final: FinalState): Ch
   if (!original) return fail(`${fragment} never reached the cart`);
   const order = final.orders[0];
   const lines = order?.items ?? final.cart.items;
-  if (lines.some((l) => l.name.toLowerCase().includes(needle))) return fail(`${fragment} is still there`);
+  // By dish id: the data has same-named variants with different spice (two "Kadai Paneer" at R025).
+  if (lines.some((l) => l.dish_id === original.dish_id)) {
+    return fail(`${original.name} (${original.dish_id}) is still there`);
+  }
   const replacement = lines.find((l) => l.dish_id !== original.dish_id);
   if (!replacement) return fail("nothing replaced it");
   const before = DISHES.get(original.dish_id)?.spice_level ?? original.spice_level;
