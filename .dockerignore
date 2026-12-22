@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.next
+**/.pglite
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/*.tsbuildinfo
+.git
+.github
+.vercel
+apps/api/evals/results
