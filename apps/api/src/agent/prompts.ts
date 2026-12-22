@@ -6,6 +6,7 @@ import {
   type OrderPreview,
   type OrderView,
   type PreferenceSummary,
+  type Suggestion,
 } from "@twiggy/shared";
 import { describeConstraints } from "../domain/constraints";
 import { istHour, mealSlot, SLOT_LABELS, type WeatherNow } from "../domain/suggest";
@@ -135,7 +136,24 @@ function itemsText(items: Array<{ quantity: number; name: string }>): string {
   return items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
 }
 
+type SuggestedDish = NonNullable<Suggestion["dish"]>;
+
 export const templates = {
+  /** One question for a request with nothing to act on, offering real picks for right now. */
+  clarify(slot: string, picks: SuggestedDish[], lang: Lang): string {
+    if (lang === "hinglish") {
+      const lines = picks.map(
+        (d) =>
+          `- **${d.name}**, ${d.restaurant_name} se, ${formatRupees(d.price)}, lagbhag ${d.eta_minutes} min`,
+      );
+      return `Zaroor! ${slot} ke liye kuch options:\n\n${lines.join("\n")}\n\nInme se kaunsa chahiye? Ya koi dish, cuisine ya budget bataiye.`;
+    }
+    const lines = picks.map(
+      (d) => `- **${d.name}** at ${d.restaurant_name}, ${formatRupees(d.price)}, about ${d.eta_minutes} min`,
+    );
+    return `Happy to help. A few ideas for ${slot.toLowerCase()}:\n\n${lines.join("\n")}\n\nWhich one sounds good? Or tell me a dish, cuisine or budget.`;
+  },
+
   previewPrompt(preview: OrderPreview, lang: Lang): string {
     const total = formatRupees(preview.total);
     const twice = preview.requires_reconfirmation;

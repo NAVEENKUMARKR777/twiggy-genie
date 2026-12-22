@@ -7,6 +7,7 @@ import type {
   OrderPreview,
   OrderView,
   StoredChatMessage,
+  SuggestionsView,
   ToolTraceEntry,
 } from "@twiggy/shared";
 import { HIGH_VALUE_THRESHOLD } from "@twiggy/shared";
@@ -20,6 +21,7 @@ import { numbersIn, pairSums, unverifiedAmounts } from "../domain/grounding";
 import { normalizeDiet } from "../domain/normalize";
 import { truncate } from "../domain/text";
 import { romanizeHindi } from "../domain/translit";
+import { isVagueRequest } from "../domain/vague";
 import { notFound } from "../lib/errors";
 import { buildCartView } from "../services/cart";
 import { type Catalog, loadCatalog, normalizeDishId } from "../services/catalog";
@@ -440,6 +442,22 @@ class GenieTurn {
     this.paragraph(templates.declined(this.state.lang));
   }
 
+  /**
+   * "Something nice" names nothing to act on, so code asks the one clarifying question, offering
+   * safe picks for the time of day and the weather. Returns false (letting the model answer) if
+   * there are too few picks to offer.
+   */
+  async clarifyFromCode(): Promise<boolean> {
+    const outcome = await this.tool("get_suggestions", {}, "genie");
+    if (!outcome.ok) return false;
+    const view = outcome.data as SuggestionsView;
+    const picks = view.suggestions.flatMap((s) => (s.dish ? [s.dish] : [])).slice(0, 3);
+    if (picks.length < 2) return false;
+    this.paragraph(templates.clarify(view.slot, picks, this.state.lang));
+    this.state.clarifications += 1;
+    return true;
+  }
+
   // ---------------------------------------------------------------- the model's turn
 
   async converse(history: LlmMessage[], message: string, signal?: AbortSignal) {
@@ -740,7 +758,9 @@ export async function runTurn(
     const intent = state.pending ? classifyReply(ruleText) : "other";
     if (intent === "yes") await turn.confirm();
     else if (intent === "no") turn.decline();
-    else if (!(wantsPreview(ruleText) && (await turn.previewFromCode()))) {
+    else if (state.clarifications === 0 && isVagueRequest(ruleText) && (await turn.clarifyFromCode())) {
+      // Asked the one clarifying question in code.
+    } else if (!(wantsPreview(ruleText) && (await turn.previewFromCode()))) {
       await turn.converse(history, message, input.signal);
     }
   } catch (error) {

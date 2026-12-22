@@ -292,12 +292,27 @@ describe("Genie", () => {
     expect(res.of("preview")).toHaveLength(1);
   });
 
-  it("asks at most one clarifying question before acting", async () => {
-    const token = await evalUser(t.app, ANYTHING);
-    llm.script(say("Happy to help! Biryani, dosa or something light?"));
+  it("asks one question in code, with real safe picks, when there is nothing to act on", async () => {
+    const token = await evalUser(t.app, PEANUT_VEG);
     const first = await chat(token, "something nice");
+    expect(llm.requests).toHaveLength(0);
+    expect(first.of("tool_end").map((e) => [e.entry.name, e.entry.actor])).toEqual([
+      ["get_suggestions", "genie"],
+    ]);
+    expect(first.of("preview")).toHaveLength(0);
+    expect(first.text).toMatch(/Which one sounds good\?/);
+    const picked = [...first.text.matchAll(/\*\*(.+?)\*\* at (.+?), ₹(\d+)/g)];
+    expect(picked.length).toBeGreaterThanOrEqual(2);
+    for (const [, name, , price] of picked) {
+      const dish = RAW_DISHES.find((d) => d.name === name && d.price === Number(price));
+      expect(dish, name).toBeDefined();
+      expect(dish!.veg_type).toBe("veg");
+      expect(dish!.allergens).not.toContain("peanut");
+    }
+
+    // That was the one question: the same words now go to the model, told not to ask again.
     llm.script(say("Going with a popular biryani."));
-    await chat(token, "anything", first.conversationId);
+    await chat(token, "something nice", first.conversationId);
     const context = llm.requests[0]!.messages.find(
       (m) => m.role === "system" && m.content.startsWith("CONTEXT"),
     );
@@ -348,7 +363,7 @@ describe("Genie", () => {
   it("falls back to a safe answer if the model invents prices twice", async () => {
     const token = await evalUser(t.app, ANYTHING);
     llm.script(say("Chicken curry is ₹210."), say("Okay: fish masala, ₹190."));
-    const turn = await chat(token, "something tasty");
+    const turn = await chat(token, "a curry for dinner");
     expect(turn.text).not.toMatch(/₹210|₹190/);
     expect(turn.text).toMatch(/check the menus than guess/);
   });

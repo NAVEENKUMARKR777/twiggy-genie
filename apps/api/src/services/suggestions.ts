@@ -8,6 +8,8 @@ import { preferenceSummary } from "./memory";
 import { eaterConstraints, type UserContext } from "./users";
 
 const MAX_SUGGESTIONS = 4;
+/** Dish picks to offer at least: themes can be too narrow for a strict diet. */
+const MIN_DISH_PICKS = 3;
 
 /**
  * Suggestions for right now: the meal slot in India time, the weather in the user's city and
@@ -54,15 +56,15 @@ export async function getSuggestions(ctx: AppContext, user: UserContext): Promis
     (theme.spiceMax === undefined || d.spiceLevel <= theme.spiceMax) &&
     (!budget || d.price <= budget);
 
+  const byQuality = (a: (typeof candidates)[number], b: (typeof candidates)[number]) =>
+    b.dish.rating * b.restaurant.rating - a.dish.rating * a.restaurant.rating ||
+    a.dish.prepMinutes + a.travel - (b.dish.prepMinutes + b.travel);
+
   for (const theme of suggestionThemes(slot, weather, user.profile.city)) {
     if (suggestions.length >= MAX_SUGGESTIONS) break;
     const best = candidates
       .filter((c) => !used.has(c.dish.baseName) && fits(theme, c.dish, c.restaurant.cuisine))
-      .sort(
-        (a, b) =>
-          b.dish.rating * b.restaurant.rating - a.dish.rating * a.restaurant.rating ||
-          a.dish.prepMinutes + a.travel - (b.dish.prepMinutes + b.travel),
-      )[0];
+      .sort(byQuality)[0];
     if (!best) continue;
     used.add(best.dish.baseName);
     const summary = toDishSummary(best.dish, best.travel);
@@ -71,6 +73,22 @@ export async function getSuggestions(ctx: AppContext, user: UserContext): Promis
       reason: `${theme.reason}: ${best.dish.name} at ${best.restaurant.name}, ${formatRupees(best.dish.price)}, ${summary.eta_minutes} min`,
       prompt: theme.prompt,
       dish: { ...summary, restaurant_name: best.restaurant.name },
+    });
+  }
+
+  // Top up with the best-rated safe dishes nearby, so there is always a real choice to offer.
+  const dishPicks = () => suggestions.filter((s) => s.dish).length;
+  const extras = candidates.filter((c) => !budget || c.dish.price <= budget).sort(byQuality);
+  for (const c of extras) {
+    if (dishPicks() >= MIN_DISH_PICKS || suggestions.length >= MAX_SUGGESTIONS) break;
+    if (used.has(c.dish.baseName)) continue;
+    used.add(c.dish.baseName);
+    const summary = toDishSummary(c.dish, c.travel);
+    suggestions.push({
+      title: "Top rated near you",
+      reason: `Top rated near you: ${c.dish.name} at ${c.restaurant.name}, ${formatRupees(c.dish.price)}, ${summary.eta_minutes} min`,
+      prompt: `Order ${c.dish.name} from ${c.restaurant.name}`,
+      dish: { ...summary, restaurant_name: c.restaurant.name },
     });
   }
 
