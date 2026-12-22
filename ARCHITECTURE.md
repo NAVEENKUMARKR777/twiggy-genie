@@ -212,7 +212,7 @@ Three things changed:
 
 1. **The evals now catch it.** Every reply is scanned for ₹ amounts that are no dish's price (or a few portions of one), nor a total or a number the user gave. Each one counts as a "made-up price" and fails the intent. Re-scored this way, the first run had 21 made-up amounts.
 2. **The runtime now prevents it.** This is the grounding check in step 6 above. A reply with prices but no lookup is held back, and the model is told to search first.
-3. **The prompt now covers it.** When nothing fits or the request is unsafe, the model must search anyway and offer alternatives *from the results*.
+3. **The prompt now covers it.** When nothing fits or the request is unsafe, the model must search anyway and offer alternatives _from the results_.
 
 The same reading turned up two search bugs. In "a dessert from Chaat Point 23", the word "chaat" in the restaurant's name was taken as a cuisine, which hid the desserts. And a restaurant passed by name instead of id was rejected, so Genie quietly ordered from somewhere else. Both now have tests.
 
